@@ -23,6 +23,16 @@ e reinicie o painel.
 
 ## Em casa (Wi-Fi)
 
+O celular só entra pelo Wi-Fi quando o computador está conectado na **rede da sua casa**.
+Em qualquer outra rede (trabalho, faculdade, café), aparelhos do Wi-Fi são recusados e o celular
+só entra pelo Tailscale. Assim, ninguém de uma rede pública chega nem na tela de senha.
+
+**Uma vez só, marque a rede de casa:** com o computador em casa, abra o painel, vá em
+**Orçamento e regras → Acesso pelo celular** e clique em **Marcar "nome da rede" como a rede da minha casa**
+(ou digite o nome do Wi-Fi). Para desfazer, use **Esquecer a rede de casa**.
+
+Depois disso:
+
 1. No computador, abra o painel:
 
    ```powershell
@@ -72,4 +82,6 @@ Se a pergunta não apareceu, ou se você clicou em "Cancelar":
 - Depois de 5 senhas erradas, o acesso fica bloqueado por 5 minutos.
 - No Wi-Fi de casa, qualquer aparelho conectado consegue chegar até a tela de senha (visitas, TV etc.),
   mas sem a senha não vê nada. Use uma senha que ninguém da casa adivinhe.
-- Para voltar a aceitar só o Tailscale, mude `LIBERAR_WIFI_CASA = True` para `False` no arquivo `acesso.py`.
+- Computador ligado por **cabo** em casa: o painel não consegue ver o nome do Wi-Fi e trata como
+  "fora de casa". Nesse caso, use o Tailscale no celular.
+- Para voltar a aceitar só o Tailscale, clique em **Esquecer a rede de casa**.

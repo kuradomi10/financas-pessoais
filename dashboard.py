@@ -59,8 +59,11 @@ if "extrato_msg" in st.session_state:
 
 if not MODO_ADMIN:
     st.sidebar.button("Sair", icon=":material/logout:", on_click=sair)
-elif acesso.LIBERAR_WIFI_CASA and (ip_casa := acesso.endereco_na_rede_de_casa()):
+elif acesso.em_casa() and (ip_casa := acesso.endereco_na_rede_de_casa()):
     # O celular precisa deste endereço (o terminal só mostra o do próprio computador)
     st.sidebar.caption(f":material/smartphone: No celular, no Wi-Fi de casa: **http://{ip_casa}:8501**")
+else:
+    st.sidebar.caption(":material/lock: Fora do Wi-Fi de casa: o celular só entra pelo Tailscale. "
+                       "Ajuste em **Orçamento e regras**.")
 
 pagina.run()

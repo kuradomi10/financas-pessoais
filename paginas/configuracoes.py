@@ -4,6 +4,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+import acesso
 from comum import carregar_lancamentos, ocultar, titulo
 from db import Orcamento, RegraCategoria, Session
 from extrato import CATEGORIAS, CATEGORIAS_DESPESA
@@ -107,5 +108,49 @@ else:
         st.session_state["extrato_msg"] = "Regras atualizadas!"
         session.close()
         st.rerun()
+
+st.divider()
+
+# --- ACESSO PELO CELULAR ---
+st.subheader(":material/smartphone: Acesso pelo celular", anchor=False)
+casa = acesso.nome_wifi_casa()
+atual = acesso.wifi_atual()
+
+col_a, col_b = st.columns(2)
+col_a.markdown(f"**Wi-Fi da sua casa:** {casa or '_não definido_'}")
+col_b.markdown(f"**Wi-Fi conectado agora:** {atual or '_nenhum (cabo ou desconectado)_'}")
+
+if casa and atual == casa:
+    ip_casa = acesso.endereco_na_rede_de_casa()
+    st.success(f"Você está em casa: o celular entra pelo Wi-Fi em **http://{ip_casa}:8501** (com senha).",
+               icon=":material/home:")
+else:
+    st.info("O celular só entra pelo **Tailscale** agora. Aparelhos deste Wi-Fi são recusados, "
+            "porque esta não é a rede da sua casa.", icon=":material/lock:")
+
+st.caption("O celular só pode entrar pelo Wi-Fi quando o computador está na rede da sua casa. "
+           "Em qualquer outra rede (trabalho, faculdade, café), só pelo Tailscale.")
+
+if atual and atual != casa:
+    if st.button(f"Marcar \"{atual}\" como a rede da minha casa", icon=":material/home:"):
+        acesso.definir_wifi_casa(atual)
+        st.session_state["extrato_msg"] = f"\"{atual}\" marcada como a rede da sua casa."
+        st.rerun()
+    st.caption("Só clique se você estiver em casa agora.")
+
+with st.form("form_wifi_casa", clear_on_submit=True, border=False):
+    col_nome, col_ok = st.columns([3, 1], vertical_alignment="bottom")
+    nome_digitado = col_nome.text_input("Ou digite o nome do Wi-Fi da sua casa",
+                                        placeholder="Exatamente como aparece no celular")
+    if col_ok.form_submit_button("Salvar nome", icon=":material/save:", width="stretch"):
+        if nome_digitado.strip():
+            acesso.definir_wifi_casa(nome_digitado.strip())
+            st.session_state["extrato_msg"] = f"\"{nome_digitado.strip()}\" marcada como a rede da sua casa."
+            st.rerun()
+
+if casa and st.button("Esquecer a rede de casa", icon=":material/delete:"):
+    acesso.definir_wifi_casa(None)
+    st.session_state["extrato_msg"] = "Rede de casa esquecida. O celular agora só entra pelo Tailscale."
+    st.rerun()
 
 session.close()

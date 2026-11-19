@@ -10,3 +10,6 @@ __pycache__/
 
 # Configurações locais de ferramentas
 .claude/
+
+# Nome do Wi-Fi da sua casa (configuração local deste computador)
+.streamlit/rede_casa.json
