@@ -12,7 +12,12 @@ import comum
 from acesso import sair, verificar_acesso
 from db import fazer_backup
 
-st.set_page_config(page_title="Painel Financeiro", page_icon="📊", layout="wide")
+import os
+
+# Caminhos a partir da pasta do projeto (funciona mesmo rodando de outra pasta)
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(comum.__file__)), "assets")
+
+st.set_page_config(page_title="Finanças", page_icon=os.path.join(ASSETS, "icone.svg"), layout="wide")
 
 # --- ACESSO ---
 # Computador = administração (tudo). Celular pelo Tailscale = usuário (com senha):
@@ -31,25 +36,27 @@ except OSError as erro:
 st.session_state.setdefault("ocultar_valores", not MODO_ADMIN)
 
 # --- MENU ---
+st.logo(os.path.join(ASSETS, "logo.svg"), icon_image=os.path.join(ASSETS, "icone.svg"), size="large")
 paginas = [
-    st.Page("paginas/painel.py", title="Painel", icon="📊", default=True),
-    st.Page("paginas/lancamentos.py", title="Lançamentos", icon="📋"),
+    st.Page("paginas/painel.py", title="Painel", icon=":material/dashboard:", default=True),
+    st.Page("paginas/lancamentos.py", title="Lançamentos", icon=":material/receipt_long:"),
 ]
 if MODO_ADMIN:
     paginas += [
-        st.Page("paginas/importar.py", title="Importar extrato", icon="📄"),
-        st.Page("paginas/configuracoes.py", title="Orçamento e regras", icon="⚙️"),
+        st.Page("paginas/importar.py", title="Importar extrato", icon=":material/upload_file:"),
+        st.Page("paginas/configuracoes.py", title="Orçamento e regras", icon=":material/tune:"),
     ]
 pagina = st.navigation(paginas, position="top")
 
+# --- CABEÇALHO --- (o título é escrito por cada página, em comum.titulo)
 col_titulo, col_ocultar = st.columns([4, 1], vertical_alignment="center")
-col_titulo.title(f"{pagina.icon} {pagina.title}")
-col_ocultar.toggle("🙈 Ocultar valores", key="ocultar_valores")
+comum.AREA_TITULO = col_titulo.container()
+col_ocultar.toggle("Ocultar valores", key="ocultar_valores", help="Troca todos os valores por R$ ••••")
 
 if "extrato_msg" in st.session_state:
-    st.success(st.session_state.pop("extrato_msg"))
+    st.success(st.session_state.pop("extrato_msg"), icon=":material/check_circle:")
 
 if not MODO_ADMIN:
-    st.sidebar.button("🚪 Sair", on_click=sair)
+    st.sidebar.button("Sair", icon=":material/logout:", on_click=sair)
 
 pagina.run()

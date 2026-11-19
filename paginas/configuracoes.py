@@ -4,14 +4,15 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from comum import carregar_lancamentos, ocultar
+from comum import carregar_lancamentos, ocultar, titulo
 from db import Orcamento, RegraCategoria, Session
 from extrato import CATEGORIAS, CATEGORIAS_DESPESA
 
 session = Session()
+titulo("Orçamento e regras")
 
 # --- LIMITES DO ORÇAMENTO ---
-st.subheader("🎯 Limites mensais do orçamento")
+st.subheader(":material/target: Limites mensais do orçamento", anchor=False)
 if ocultar():
     st.caption("Desligue \"Ocultar valores\" para ver e editar os limites.")
 else:
@@ -46,7 +47,7 @@ else:
         },
         key="editor_orcamento",
     )
-    if st.button("💾 Salvar limites"):
+    if st.button("Salvar limites", icon=":material/save:", type="primary"):
         for linha in orc_editado.itertuples():
             limite = round(float(linha.limite or 0), 2)
             registro = session.query(Orcamento).filter_by(categoria=linha.categoria).first()
@@ -59,7 +60,7 @@ else:
                 session.add(Orcamento(categoria=linha.categoria, limite=limite))
         session.commit()
         st.session_state.pop("editor_orcamento", None)
-        st.session_state["extrato_msg"] = "✅ Limites do orçamento salvos!"
+        st.session_state["extrato_msg"] = "Limites do orçamento salvos!"
         session.close()
         st.rerun()
 
@@ -67,7 +68,7 @@ st.divider()
 
 # --- REGRAS APRENDIDAS ---
 regras_db = session.query(RegraCategoria).order_by(RegraCategoria.padrao).all()
-st.subheader(f"🧠 Regras aprendidas ({len(regras_db)})")
+st.subheader(f":material/psychology: Regras aprendidas ({len(regras_db)})", anchor=False)
 if not regras_db:
     st.caption("Ainda não há regras. Elas aparecem conforme você salva lançamentos.")
 else:
@@ -92,7 +93,7 @@ else:
         },
         key="editor_regras",
     )
-    if st.button("Salvar alterações nas regras"):
+    if st.button("Salvar alterações nas regras", icon=":material/save:"):
         for linha in regras_editadas.itertuples():
             regra = session.get(RegraCategoria, int(linha.id))
             if regra is None:
@@ -103,7 +104,7 @@ else:
                 regra.categoria, regra.tipo = linha.categoria, linha.tipo
         session.commit()
         st.session_state.pop("editor_regras", None)
-        st.session_state["extrato_msg"] = "✅ Regras atualizadas!"
+        st.session_state["extrato_msg"] = "Regras atualizadas!"
         session.close()
         st.rerun()
 

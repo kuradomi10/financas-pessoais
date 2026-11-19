@@ -14,3 +14,9 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+# Cor principal verde-azulada (botões, seleção, interruptores). O vermelho fica só para alertas.
+primaryColor = "#1D9E75"
+baseRadius = "medium"
+showWidgetBorder = true

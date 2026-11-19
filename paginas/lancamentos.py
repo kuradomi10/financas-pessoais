@@ -3,14 +3,16 @@ from datetime import date, datetime
 
 import streamlit as st
 
-from comum import brl, carregar_lancamentos, filtrar, modo_admin, ocultar
+from comum import brl, carregar_lancamentos, filtrar, legenda_periodo, modo_admin, ocultar, titulo
 from db import Session, Transacao
 from extrato import CATEGORIAS, aprender_regras
 
 session = Session()
+titulo("Lançamentos")
 
 # --- NOVO LANÇAMENTO ---
-with st.expander("➕ Novo lançamento", expanded=not modo_admin(), key="secao_novo_lancamento"):
+with st.expander("Novo lançamento", icon=":material/add_circle:", expanded=not modo_admin(),
+                 key="secao_novo_lancamento"):
     with st.form("form_adicionar", clear_on_submit=True):
         data_input = st.date_input("Data", value=date.today(), format="DD/MM/YYYY")
         descricao_input = st.text_input("Descrição", placeholder="Ex: Mercado, Salário...")
@@ -37,7 +39,7 @@ with st.expander("➕ Novo lançamento", expanded=not modo_admin(), key="secao_n
             # O lançamento manual também ensina o sistema
             aprender_regras([{"descricao": descricao_input, "categoria": categoria_input, "tipo": tipo_input}],
                             session)
-            st.session_state["extrato_msg"] = f"✅ \"{descricao_input.strip()}\" lançado!"
+            st.session_state["extrato_msg"] = f"\"{descricao_input.strip()}\" lançado!"
             session.close()
             st.rerun()
 
@@ -48,8 +50,12 @@ if df.empty:
     session.close()
     st.stop()
 
-df_filtrado = filtrar(df)
-if df_filtrado is None:
+filtro = filtrar(df)
+df_filtrado = filtro["df"]
+st.caption(legenda_periodo(filtro))
+if df_filtrado.empty:
+    st.info("Nenhum lançamento nesse período. Escolha outro período acima ou limpe os filtros na barra lateral.",
+            icon=":material/search_off:")
     session.close()
     st.stop()
 
@@ -89,7 +95,7 @@ else:
             "Valor": st.column_config.NumberColumn("Valor (R$)", min_value=0.01, format="localized",
                                                    step=0.01, required=True),
             "Tipo": st.column_config.SelectboxColumn("Tipo", options=["despesa", "receita"], required=True),
-            "Excluir": st.column_config.CheckboxColumn("🗑️ Excluir"),
+            "Excluir": st.column_config.CheckboxColumn("Excluir"),
         },
         key=chave_editor,
     )
@@ -113,7 +119,7 @@ else:
         st.info("Pendente: " + " e ".join(partes) + ".")
 
         col_ok, col_cancelar, _ = st.columns([1, 1, 4])
-        if col_ok.button("💾 Salvar alterações", type="primary"):
+        if col_ok.button("Salvar alterações", icon=":material/save:", type="primary"):
             para_aprender = []
             for i in alterados:
                 linha = editada.loc[i]
@@ -138,7 +144,7 @@ else:
             if para_aprender:
                 aprender_regras(para_aprender, session)
             st.session_state.pop(chave_editor, None)
-            st.session_state["extrato_msg"] = "✅ Lançamentos atualizados!"
+            st.session_state["extrato_msg"] = "Lançamentos atualizados!"
             session.close()
             st.rerun()
         if col_cancelar.button("Desfazer"):

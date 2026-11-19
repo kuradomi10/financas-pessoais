@@ -2,7 +2,10 @@
 import pandas as pd
 import streamlit as st
 
+from comum import titulo
 from extrato import CATEGORIAS, extrair_transacoes, salvar_transacoes
+
+titulo("Importar extrato", "Leia o extrato do banco, revise e salve de uma vez.")
 
 aba_texto, aba_arquivo = st.tabs(["Colar texto", "Enviar arquivo"])
 with aba_texto:
@@ -17,7 +20,7 @@ with aba_arquivo:
     arquivo_extrato = st.file_uploader("Arquivo do extrato (OFX, CSV ou TXT)", type=["ofx", "csv", "txt"])
     st.caption("O OFX é o formato mais confiável: procure por \"exportar extrato\" no app ou site do banco.")
 
-if st.button("🔍 Ler extrato"):
+if st.button("Ler extrato", icon=":material/document_scanner:", type="primary"):
     if arquivo_extrato is None and not texto_extrato.strip():
         st.warning("Cole o texto do extrato ou envie um arquivo.")
     else:
@@ -78,7 +81,7 @@ if "extrato_preview" in st.session_state:
     selecionadas = df_editado[df_editado["importar"].fillna(False).astype(bool)]
     col_salvar, col_descartar, _ = st.columns([1, 1, 4])
 
-    if col_salvar.button(f"💾 Salvar {len(selecionadas)} lançamento(s)", type="primary",
+    if col_salvar.button(f"Salvar {len(selecionadas)} lançamento(s)", icon=":material/save:", type="primary",
                          disabled=selecionadas.empty):
         incompletas = selecionadas[["data", "descricao", "categoria", "valor", "tipo"]].isna().any(axis=1)
         if incompletas.any():
@@ -86,7 +89,7 @@ if "extrato_preview" in st.session_state:
         else:
             total = salvar_transacoes(selecionadas.drop(columns=["importar", "fonte", "aviso"]).to_dict("records"))
             st.session_state.pop("extrato_preview")
-            st.session_state["extrato_msg"] = f"✅ {total} lançamento(s) importado(s) do extrato!"
+            st.session_state["extrato_msg"] = f"{total} lançamento(s) importado(s) do extrato!"
             st.rerun()
 
     if col_descartar.button("Descartar"):

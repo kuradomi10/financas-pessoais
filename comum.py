@@ -22,13 +22,26 @@ COR_CATEGORIA = dict(zip(CATEGORIAS_DESPESA, PALETA))
 # Cores de situação (orçamento): sempre com ícone e texto junto, nunca só a cor
 COR_STATUS = {"ok": "#0ca30c", "atencao": "#fab219", "estourou": "#d03b3b"}
 MESES_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+MESES_EXTENSO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+                 "setembro", "outubro", "novembro", "dezembro"]
+
+# Espaço do título no cabeçalho (criado pelo dashboard.py; cada página escreve o seu)
+AREA_TITULO = None
+
+
+def titulo(texto: str, legenda: str | None = None):
+    area = AREA_TITULO if AREA_TITULO is not None else st
+    area.header(texto, anchor=False)
+    if legenda:
+        area.caption(legenda)
 
 OCULTO = "R$ ••••"
 
 # Estados que precisam sobreviver à troca de página
 CHAVES_PERSISTENTES = ["filtro_periodo", "filtro_tipo", "filtro_categorias", "filtro_busca",
                        "filtro_de", "filtro_ate", "orcamento_mes"]
-PADROES_FILTRO = {"filtro_periodo": "Tudo", "filtro_tipo": "Todos", "filtro_categorias": [], "filtro_busca": ""}
+PADROES_FILTRO = {"filtro_tipo": "Todos", "filtro_categorias": [], "filtro_busca": ""}
+PERIODOS_DE_UM_MES = ("Este mês", "Mês passado")
 
 
 def manter_estado():
@@ -92,18 +105,26 @@ def _fim_mes(d: date) -> date:
     return date.fromordinal(proximo.toordinal() - 1)
 
 
-def _limpar_filtros():
+def _periodo_padrao(df: pd.DataFrame) -> str:
+    """Abre no mês atual; se ainda não houver nada lançado neste mês, mostra tudo."""
+    mes_atual = pd.Period(date.today(), freq="M")
+    return "Este mês" if (df["Data"].dt.to_period("M") == mes_atual).any() else "Tudo"
+
+
+def _limpar_filtros(periodo_padrao: str):
     for chave, valor in PADROES_FILTRO.items():
         st.session_state[chave] = valor
+    st.session_state["filtro_periodo"] = periodo_padrao
 
 
-def filtrar(df: pd.DataFrame) -> pd.DataFrame | None:
-    """Desenha os filtros na barra lateral e devolve só os lançamentos que passam neles.
+def filtrar(df: pd.DataFrame) -> dict:
+    """Mostra o seletor de período (no topo da página) e os outros filtros (na barra lateral).
 
-    Devolve None (e mostra um aviso) quando nenhum lançamento passa.
+    Devolve um dicionário com:
+      df        -> lançamentos que passam em todos os filtros (pode estar vazio)
+      df_base   -> lançamentos que passam nos filtros, menos o de período (para comparar meses)
+      periodo, inicio, fim, extras (texto dos outros filtros ativos, ou "")
     """
-    st.sidebar.header("🔎 Filtros")
-
     min_data = df["Data"].min().date()
     max_data = df["Data"].max().date()
     hoje = date.today()
@@ -116,14 +137,17 @@ def filtrar(df: pd.DataFrame) -> pd.DataFrame | None:
         "Tudo": (min_data, max_data),
         "Personalizado": None,
     }
+    periodo_padrao = _periodo_padrao(df)
+    st.session_state.setdefault("filtro_periodo", periodo_padrao)
     for chave, valor in PADROES_FILTRO.items():
         st.session_state.setdefault(chave, valor)
 
-    periodo = st.sidebar.pills("Período", list(periodos), key="filtro_periodo") or "Tudo"
+    # Período: no topo da página, à vista também no celular
+    periodo = st.pills("Período", list(periodos), key="filtro_periodo", label_visibility="collapsed") or "Tudo"
     if periodo == "Personalizado":
         st.session_state.setdefault("filtro_de", min_data)
         st.session_state.setdefault("filtro_ate", max_data)
-        c_ini, c_fim = st.sidebar.columns(2)
+        c_ini, c_fim, _ = st.columns([1, 1, 3])
         data_inicio = c_ini.date_input("De", format="DD/MM/YYYY", key="filtro_de")
         data_fim = c_fim.date_input("Até", format="DD/MM/YYYY", key="filtro_ate")
         if data_inicio > data_fim:
@@ -131,6 +155,8 @@ def filtrar(df: pd.DataFrame) -> pd.DataFrame | None:
     else:
         data_inicio, data_fim = periodos[periodo]
 
+    # Demais filtros: barra lateral
+    st.sidebar.header(":material/filter_alt: Filtros", anchor=False)
     tipo_filtro = st.sidebar.segmented_control("Tipo", ["Todos", "Receitas", "Despesas"], key="filtro_tipo") or "Todos"
 
     categorias_existentes = [c for c in CATEGORIAS if c in set(df["Categoria"])]
@@ -143,28 +169,46 @@ def filtrar(df: pd.DataFrame) -> pd.DataFrame | None:
         "Categorias", categorias_existentes, key="filtro_categorias", placeholder="Todas"
     )
     busca = st.sidebar.text_input("Buscar na descrição", key="filtro_busca", placeholder="Ex: uber, mercado...")
-    st.sidebar.button("Limpar filtros", on_click=_limpar_filtros)
+    st.sidebar.button("Limpar filtros", icon=":material/restart_alt:", on_click=_limpar_filtros,
+                      args=(periodo_padrao,))
 
-    mask = (df["Data"].dt.date >= data_inicio) & (df["Data"].dt.date <= data_fim)
+    mask_base = pd.Series(True, index=df.index)
     if tipo_filtro != "Todos":
-        mask &= df["Tipo"] == ("receita" if tipo_filtro == "Receitas" else "despesa")
+        mask_base &= df["Tipo"] == ("receita" if tipo_filtro == "Receitas" else "despesa")
     if categorias_filtro:
-        mask &= df["Categoria"].isin(categorias_filtro)
+        mask_base &= df["Categoria"].isin(categorias_filtro)
     if busca.strip():
-        mask &= df["Descrição"].map(sem_acento).str.contains(sem_acento(busca.strip()), regex=False)
-    df_filtrado = df.loc[mask].copy()
+        mask_base &= df["Descrição"].map(sem_acento).str.contains(sem_acento(busca.strip()), regex=False)
+    mask_data = (df["Data"].dt.date >= data_inicio) & (df["Data"].dt.date <= data_fim)
 
-    resumo = [f"**{periodo}** ({data_inicio:%d/%m/%Y} a {data_fim:%d/%m/%Y})"]
+    extras = []
     if tipo_filtro != "Todos":
-        resumo.append(f"só {tipo_filtro.lower()}")
+        extras.append(f"só {tipo_filtro.lower()}")
     if categorias_filtro:
-        resumo.append(", ".join(categorias_filtro))
+        extras.append(", ".join(categorias_filtro))
     if busca.strip():
-        resumo.append(f"descrição com \"{busca.strip()}\"")
-    st.caption("Mostrando: " + " · ".join(resumo) + f" · {len(df_filtrado)} lançamento(s)")
+        extras.append(f"descrição com \"{busca.strip()}\"")
 
-    if df_filtrado.empty:
-        st.info("Nenhum lançamento com esses filtros. Tente outro período ou clique em \"Limpar filtros\" "
-                "na barra lateral.")
-        return None
-    return df_filtrado
+    return {
+        "df": df.loc[mask_base & mask_data].copy(),
+        "df_base": df.loc[mask_base].copy(),
+        "periodo": periodo,
+        "inicio": data_inicio,
+        "fim": data_fim,
+        "extras": " · ".join(extras),
+    }
+
+
+def nome_periodo(filtro: dict) -> str:
+    """'Novembro de 2026' para um mês só; senão o nome do período ('Últimos 3 meses')."""
+    if filtro["periodo"] in PERIODOS_DE_UM_MES:
+        d = filtro["inicio"]
+        return f"{MESES_EXTENSO[d.month - 1].capitalize()} de {d.year}"
+    return filtro["periodo"]
+
+
+def legenda_periodo(filtro: dict) -> str:
+    partes = [f"{filtro['inicio']:%d/%m/%Y} a {filtro['fim']:%d/%m/%Y}", f"{len(filtro['df'])} lançamento(s)"]
+    if filtro["extras"]:
+        partes.append("Filtros: " + filtro["extras"])
+    return " · ".join(partes)
