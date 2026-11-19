@@ -6,7 +6,8 @@
 # e o celular ainda precisa da senha (veja acesso.py).
 address = "0.0.0.0"
 port = 8501
-headless = true
+# Abre o navegador sozinho ao iniciar o painel
+headless = false
 
 [client]
 # Esconde o botão "Deploy" e o menu de desenvolvedor
