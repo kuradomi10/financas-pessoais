@@ -9,6 +9,7 @@ O conteúdo de cada página fica na pasta "paginas/"; o que elas compartilham, e
 import streamlit as st
 
 import comum
+import acesso
 from acesso import sair, verificar_acesso
 from db import fazer_backup
 
@@ -58,5 +59,8 @@ if "extrato_msg" in st.session_state:
 
 if not MODO_ADMIN:
     st.sidebar.button("Sair", icon=":material/logout:", on_click=sair)
+elif acesso.LIBERAR_WIFI_CASA and (ip_casa := acesso.endereco_na_rede_de_casa()):
+    # O celular precisa deste endereço (o terminal só mostra o do próprio computador)
+    st.sidebar.caption(f":material/smartphone: No celular, no Wi-Fi de casa: **http://{ip_casa}:8501**")
 
 pagina.run()

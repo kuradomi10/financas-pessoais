@@ -2,9 +2,9 @@
 Controle de acesso do painel.
 
 - Quem abre pelo próprio computador (localhost) entra direto no MODO ADMINISTRAÇÃO.
-- Quem chega pela rede privada do Tailscale (o seu celular) precisa da senha
-  e entra no MODO USUÁRIO.
-- Qualquer outro endereço (ex.: outro aparelho no Wi-Fi de casa) é recusado.
+- Quem chega pelo Tailscale (de qualquer lugar) ou pelo Wi-Fi de casa precisa da
+  senha e entra no MODO USUÁRIO.
+- Qualquer outro endereço é recusado.
 
 A senha não fica guardada em texto: só um "hash" dela, em .streamlit/secrets.toml.
 Para criar ou trocar a senha, rode no computador:  python definir_senha.py
@@ -18,6 +18,12 @@ import streamlit as st
 
 # Endereços que o Tailscale dá aos seus aparelhos
 REDES_TAILSCALE = [ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48")]
+
+# Rede de casa (endereços que o roteador dá aos aparelhos do Wi-Fi). Também pede senha.
+# Para voltar a aceitar só o Tailscale, mude para False.
+LIBERAR_WIFI_CASA = True
+REDES_CASA = [ipaddress.ip_network("192.168.0.0/16"), ipaddress.ip_network("10.0.0.0/8"),
+              ipaddress.ip_network("172.16.0.0/12")]
 
 MAX_TENTATIVAS = 5
 BLOQUEIO_SEGUNDOS = 5 * 60
@@ -33,7 +39,8 @@ def _ip_permitido(ip: str) -> bool:
         endereco = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    return any(endereco in rede for rede in REDES_TAILSCALE)
+    redes = REDES_TAILSCALE + (REDES_CASA if LIBERAR_WIFI_CASA else [])
+    return any(endereco in rede for rede in redes)
 
 
 @st.cache_resource
@@ -72,8 +79,9 @@ def verificar_acesso() -> bool:
         st.error("Acesso não permitido a partir deste endereço.", icon=":material/lock:")
         st.markdown(
             "- **Neste computador**, abra: [http://localhost:8501](http://localhost:8501)\n"
-            "- **No celular**, ligue o Tailscale e use o endereço do computador que começa com "
-            "`100.` (veja o arquivo `COMO_USAR_NO_CELULAR.md`)."
+            "- **No celular, em casa**, conecte no mesmo Wi-Fi do computador.\n"
+            "- **No celular, fora de casa**, ligue o Tailscale e use o endereço do computador que "
+            "começa com `100.` (veja o arquivo `COMO_USAR_NO_CELULAR.md`)."
         )
         st.stop()
 
@@ -83,7 +91,9 @@ def verificar_acesso() -> bool:
     st.title("🔒 Painel Financeiro")
 
     if not _senha_configurada():
-        st.warning("A senha do celular ainda não foi criada. No computador, rode: python definir_senha.py")
+        st.warning("A senha do celular ainda não foi criada. No computador, na pasta do projeto, rode o "
+                   "comando abaixo e depois reinicie o painel.", icon=":material/key:")
+        st.code(r".\.venv\Scripts\python.exe definir_senha.py", language="powershell")
         st.stop()
 
     tentativas = _tentativas()
@@ -111,6 +121,25 @@ def verificar_acesso() -> bool:
             tentativas[ip] = (erros, 0.0)
             st.error(f"Senha incorreta. Restam {MAX_TENTATIVAS - erros} tentativa(s).")
     st.stop()
+
+
+def endereco_na_rede_de_casa() -> str | None:
+    """IP deste computador no Wi-Fi de casa (ex.: 192.168.0.137), para abrir o painel no celular.
+
+    O 'connect' de UDP não envia nada pela rede: só pergunta ao Windows qual placa de rede ele usaria.
+    """
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+    except OSError:
+        return None
+    try:
+        endereco = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    return ip if any(endereco in rede for rede in REDES_CASA) else None
 
 
 def sair():
