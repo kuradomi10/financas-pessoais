@@ -15,6 +15,9 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+# Mostra no terminal só o link deste computador (http://localhost:8501), que é o modo administração.
+# Os links "Network" e "External" não servem: o painel recusa esses endereços.
+serverAddress = "localhost"
 
 [theme]
 # Cor principal verde-azulada (botões, seleção, interruptores). O vermelho fica só para alertas.

@@ -69,7 +69,12 @@ def verificar_acesso() -> bool:
         return True
 
     if not _ip_permitido(ip):
-        st.error("🔒 Acesso não permitido a partir deste endereço.")
+        st.error("Acesso não permitido a partir deste endereço.", icon=":material/lock:")
+        st.markdown(
+            "- **Neste computador**, abra: [http://localhost:8501](http://localhost:8501)\n"
+            "- **No celular**, ligue o Tailscale e use o endereço do computador que começa com "
+            "`100.` (veja o arquivo `COMO_USAR_NO_CELULAR.md`)."
+        )
         st.stop()
 
     if st.session_state.get("autenticado"):
