@@ -1,0 +1,9 @@
+# Bibliotecas do painel. Para instalar:
+#   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+streamlit==1.66.0
+pandas==3.0.6
+plotly==7.1.0
+SQLAlchemy==2.1.5
+
+# Para rodar os testes (.\.venv\Scripts\python.exe -m pytest)
+pytest==9.2.0

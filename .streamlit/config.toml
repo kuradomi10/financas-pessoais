@@ -1,0 +1,16 @@
+# Configuração do painel (lida automaticamente pelo Streamlit quando roda a partir desta pasta)
+
+[server]
+# Aceita conexões de outros aparelhos (o celular pelo Tailscale).
+# O próprio painel recusa qualquer endereço que não seja este computador ou o Tailscale,
+# e o celular ainda precisa da senha (veja acesso.py).
+address = "0.0.0.0"
+port = 8501
+headless = true
+
+[client]
+# Esconde o botão "Deploy" e o menu de desenvolvedor
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

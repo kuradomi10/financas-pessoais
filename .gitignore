@@ -1,0 +1,12 @@
+# Dados pessoais e segredos: nunca versionar
+financeiro.db
+backups/
+.streamlit/secrets.toml
+
+# Ambiente e arquivos gerados
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Configurações locais de ferramentas
+.claude/
