@@ -171,7 +171,26 @@ meses = pd.date_range(df_filtrado["MesInicio"].min(), df_filtrado["MesInicio"].m
 rotulos = [rotulo_mes(m) for m in meses]
 despesas = df_filtrado[df_filtrado["Tipo"] == "despesa"]
 
-col_rosca, col_meses = st.columns(2)
+col_pizza, col_rosca = st.columns(2)
+
+# Pizza: quanto do dinheiro do período foi receita e quanto foi despesa
+with col_pizza.container(border=True):
+    st.markdown("**Receitas vs Despesas**")
+    por_tipo = df_filtrado.groupby("Tipo")["Valor"].sum().reindex(["receita", "despesa"], fill_value=0)
+    fig_pizza = go.Figure(go.Pie(
+        labels=["Receitas", "Despesas"], values=por_tipo.values, sort=False, direction="clockwise",
+        marker=dict(colors=[COR_TIPO["receita"], COR_TIPO["despesa"]],
+                    line=dict(color="rgba(255,255,255,0.9)", width=1.5)),
+        textinfo="label+percent" if OCULTAR else "label+value+percent",
+        texttemplate=("<b>%{label}</b><br>%{percent}" if OCULTAR
+                      else "<b>%{label}</b><br>R$ %{value:,.2f}<br>%{percent}"),
+        textposition="inside", insidetextorientation="horizontal",
+        hovertemplate="%{label}: " + ("%{percent}" if OCULTAR else "R$ %{value:,.2f} (%{percent})")
+                      + "<extra></extra>",
+    ))
+    fig_pizza.update_layout(**LAYOUT_BASE, showlegend=True,
+                            legend=dict(orientation="v", x=1.02, y=0.5, yanchor="middle"))
+    st.plotly_chart(fig_pizza, width="stretch", config={"displayModeBar": False})
 
 # Para onde foi o dinheiro: despesas por categoria
 with col_rosca.container(border=True):
@@ -201,8 +220,8 @@ with col_rosca.container(border=True):
         )
         st.plotly_chart(fig_rosca, width="stretch", config={"displayModeBar": False})
 
-# Receitas e despesas por mês
-with col_meses.container(border=True):
+# Receitas e despesas por mês (largura toda)
+with st.container(border=True):
     st.markdown("**Receitas e despesas por mês**")
     mensal = (
         df_filtrado.pivot_table(index="MesInicio", columns="Tipo", values="Valor", aggfunc="sum", fill_value=0)
