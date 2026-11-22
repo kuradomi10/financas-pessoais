@@ -162,7 +162,6 @@ if df_filtrado.empty:
 
 
 # ---------- GRÁFICOS ----------
-HOVER_VALOR = OCULTO if OCULTAR else "R$ %{y:,.2f}"
 LAYOUT_BASE = dict(separators=",.", margin=dict(t=10, b=10, l=10, r=10), height=300)
 
 df_filtrado["MesInicio"] = df_filtrado["Data"].dt.to_period("M").dt.to_timestamp()
@@ -220,25 +219,90 @@ with col_rosca.container(border=True):
         )
         st.plotly_chart(fig_rosca, width="stretch", config={"displayModeBar": False})
 
-# Receitas e despesas por mês (largura toda)
-with st.container(border=True):
-    st.markdown("**Receitas e despesas por mês**")
-    mensal = (
-        df_filtrado.pivot_table(index="MesInicio", columns="Tipo", values="Valor", aggfunc="sum", fill_value=0)
-        .reindex(index=meses, columns=["receita", "despesa"], fill_value=0)
+# Receitas e despesas: por mês, por ano ou desde o início (barras deitadas)
+def barras_deitadas(rotulos_y: list[str], receitas_v, despesas_v):
+    """Receitas e despesas lado a lado, uma linha por mês/ano, com o valor na ponta da barra."""
+    fig = go.Figure()
+    for nome, valores, cor in (("Receitas", list(receitas_v), COR_TIPO["receita"]),
+                               ("Despesas", list(despesas_v), COR_TIPO["despesa"])):
+        fig.add_bar(
+            y=rotulos_y, x=valores, name=nome, orientation="h", marker_color=cor,
+            text=["" if (OCULTAR or v == 0) else brl(v) for v in valores],
+            textposition="outside", cliponaxis=False,
+            hovertemplate=nome + ": " + (OCULTO if OCULTAR else "R$ %{x:,.2f}") + "<extra></extra>",
+        )
+    maior = max([*receitas_v, *despesas_v, 1])
+    fig.update_layout(
+        separators=",.", barmode="group", bargap=0.28, bargroupgap=0.06, barcornerradius=4,
+        # Altura cresce com o número de linhas; espaço à direita para o valor
+        height=80 + 64 * len(rotulos_y), margin=dict(t=6, b=6, l=10, r=130),
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, traceorder="normal"),
     )
-    fig_mensal = go.Figure()
-    fig_mensal.add_bar(x=rotulos, y=mensal["receita"], name="Receitas", marker_color=COR_TIPO["receita"],
-                       hovertemplate=HOVER_VALOR)
-    fig_mensal.add_bar(x=rotulos, y=mensal["despesa"], name="Despesas", marker_color=COR_TIPO["despesa"],
-                       hovertemplate=HOVER_VALOR)
-    fig_mensal.update_layout(**LAYOUT_BASE, barmode="group", bargap=0.35, bargroupgap=0.08, barcornerradius=4,
-                             hovermode="x unified",
-                             legend=dict(orientation="h", yanchor="top", y=-0.12, x=0))
-    fig_mensal.update_xaxes(type="category", showgrid=False)
-    fig_mensal.update_yaxes(tickprefix="R$ ", tickformat=",.0f", gridcolor="rgba(128,128,128,0.15)",
-                            zeroline=False, showticklabels=not OCULTAR)
-    st.plotly_chart(fig_mensal, width="stretch", config={"displayModeBar": False})
+    fig.update_xaxes(visible=False, range=[0, maior * 1.02])
+    fig.update_yaxes(autorange="reversed", type="category", showgrid=False, ticksuffix="  ")
+    return fig
+
+
+def totais(base: pd.DataFrame, chave) -> pd.DataFrame:
+    """Soma receitas e despesas agrupando pela 'chave' (mês, ano...)."""
+    return (base.assign(Chave=chave)
+            .pivot_table(index="Chave", columns="Tipo", values="Valor", aggfunc="sum", fill_value=0)
+            .reindex(columns=["receita", "despesa"], fill_value=0))
+
+
+mensal = totais(df_filtrado, df_filtrado["MesInicio"]).reindex(index=meses, fill_value=0)
+base_total = filtro["df_base"]  # todos os lançamentos (respeita tipo, categorias e busca; ignora o período)
+
+with st.container(border=True):
+    cab_esq, cab_dir = st.columns([2, 3], vertical_alignment="center")
+    cab_esq.markdown("**Receitas e despesas**")
+    st.session_state.setdefault("visao_evolucao", "Por mês")
+    visao = cab_dir.segmented_control("Visão", ["Por mês", "Por ano", "Desde o início"], key="visao_evolucao",
+                                      label_visibility="collapsed") or "Por mês"
+
+    if visao == "Por mês":
+        st.caption("Meses do período escolhido no topo.")
+        fig_evo = barras_deitadas(rotulos, mensal["receita"], mensal["despesa"])
+        st.plotly_chart(fig_evo, width="stretch", config={"displayModeBar": False})
+
+    elif visao == "Por ano":
+        anual = totais(base_total, base_total["Data"].dt.year)
+        anos = list(range(int(anual.index.min()), int(anual.index.max()) + 1))
+        anual = anual.reindex(index=anos, fill_value=0)
+        st.caption("Todos os anos com lançamentos (não depende do período escolhido no topo).")
+        fig_evo = barras_deitadas([str(a) for a in anos], anual["receita"], anual["despesa"])
+        st.plotly_chart(fig_evo, width="stretch", config={"displayModeBar": False})
+
+    else:  # Desde o início
+        inicio = base_total["Data"].min()
+        rec_total = base_total.loc[base_total["Tipo"] == "receita", "Valor"].sum()
+        desp_total = base_total.loc[base_total["Tipo"] == "despesa", "Valor"].sum()
+        st.caption(f"Tudo desde o primeiro lançamento, em {inicio:%d/%m/%Y}.")
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Receitas desde o início", brl(rec_total), border=True)
+        c2.metric("Despesas desde o início", brl(desp_total), border=True)
+        c3.metric("Saldo acumulado", brl(rec_total - desp_total), border=True)
+
+        # Saldo acumulado mês a mês: quanto sobrou (ou faltou) somando tudo desde o começo
+        meses_tudo = pd.date_range(inicio.to_period("M").to_timestamp(),
+                                   base_total["Data"].max().to_period("M").to_timestamp(), freq="MS")
+        por_mes = totais(base_total, base_total["Data"].dt.to_period("M").dt.to_timestamp()).reindex(
+            index=meses_tudo, fill_value=0)
+        acumulado = (por_mes["receita"] - por_mes["despesa"]).cumsum()
+        fig_acum = go.Figure(go.Scatter(
+            x=[rotulo_mes(m) for m in meses_tudo], y=acumulado.values, mode="lines+markers",
+            line=dict(color=COR_TIPO["receita"], width=2), marker=dict(size=8),
+            fill="tozeroy", fillcolor="rgba(57,135,229,0.12)",
+            hovertemplate="Saldo acumulado: " + (OCULTO if OCULTAR else "R$ %{y:,.2f}") + "<extra></extra>",
+        ))
+        fig_acum.add_hline(y=0, line_width=1, line_color="rgba(128,128,128,0.5)")
+        fig_acum.update_layout(**LAYOUT_BASE, title=dict(text="Saldo acumulado mês a mês", font=dict(size=14)))
+        fig_acum.update_layout(margin=dict(t=40, b=10, l=10, r=10))
+        fig_acum.update_xaxes(type="category", showgrid=False)
+        fig_acum.update_yaxes(tickprefix="R$ ", tickformat=",.0f", gridcolor="rgba(128,128,128,0.15)",
+                              zeroline=False, showticklabels=not OCULTAR)
+        st.plotly_chart(fig_acum, width="stretch", config={"displayModeBar": False})
 
 # Ranking: categorias da que mais gastou para a que menos, no período escolhido
 if not despesas.empty:
