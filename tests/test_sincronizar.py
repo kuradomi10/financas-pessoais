@@ -107,3 +107,40 @@ def test_possivel_repetido_respeita_distancia_e_quantidade():
     t = extrair_transacoes("11/11/2026 CAFETERIA X 5,00\n11/11/2026 CAFETERIA Y 5,00\n20/11/2026 CAFETERIA Z 5,00")
     # Só um dos dois do dia 11 "bate" com o lançamento; o do dia 20 está longe demais
     assert [x["possivel_repetido"] for x in t] == [True, False, False]
+
+
+# ---------- Horário dos lançamentos ----------
+
+def _ultimo_lancamento():
+    s = Session()
+    t = s.query(Transacao).order_by(Transacao.id.desc()).first()
+    s.close()
+    return t
+
+
+def test_formulario_usa_hora_do_envio_no_mesmo_dia(monkeypatch):
+    csv = ("Carimbo de data/hora,Descrição,Valor,Tipo,Data do gasto\n"
+           "22/11/2026 18:05:10,Mercado,10,Despesa,\n"           # sem data: dia e hora do envio
+           "22/11/2026 19:00:00,Padaria,5,Despesa,22/11/2026\n"  # mesmo dia do envio: usa a hora
+           "23/11/2026 09:00:00,Farmacia,30,Despesa,20/11/2026\n")  # anotado depois: hora desconhecida
+    monkeypatch.setattr(sincronizar, "baixar_csv", lambda url, timeout=10: csv)
+    sincronizar.sincronizar("https://docs.google.com/spreadsheets/d/e/x/pub?output=csv")
+    s = Session()
+    horas = {t.descricao: t.data.strftime("%d/%m %H:%M:%S") for t in s.query(Transacao)}
+    s.close()
+    assert horas == {"Mercado": "22/11 18:05:10", "Padaria": "22/11 19:00:00", "Farmacia": "20/11 00:00:00"}
+
+
+def test_extrato_fica_sem_horario():
+    from extrato import tem_horario
+    salvar_transacoes(extrair_transacoes("15/10/2026 IFOOD 58,90"))
+    assert not tem_horario(_ultimo_lancamento().data)
+
+
+def test_ler_hora():
+    from datetime import time
+    from extrato import ler_hora
+    assert ler_hora("22/11/2026 18:05:10") == time(18, 5, 10)
+    assert ler_hora("07:30") == time(7, 30)
+    assert ler_hora("25:00") is None
+    assert ler_hora(None) is None

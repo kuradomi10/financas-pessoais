@@ -21,7 +21,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from db import RespostaImportada, Session
 from extrato import (
-    CATEGORIAS, _achar_coluna, _normalizar, aplicar_regras, categorizar, parse_data, parse_valor,
+    CATEGORIAS, _achar_coluna, _normalizar, aplicar_regras, categorizar, ler_hora, parse_data, parse_valor,
     salvar_transacoes,
 )
 
@@ -129,16 +129,20 @@ def ler_respostas(texto_csv: str) -> tuple[list[dict], list[str]]:
             continue
 
         # Data do gasto: a informada; senão, o dia em que a resposta foi enviada
+        data_envio = parse_data(campo(col_hora))
         data = parse_data(campo(col_data)) if campo(col_data) else None
         if data is None:
-            data = parse_data(campo(col_hora)) or datetime.now().date()
+            data = data_envio or datetime.now().date()
+        # Horário: o do envio, mas só se o gasto foi no mesmo dia do envio
+        # (se você anotou depois um gasto de outro dia, a hora real não é conhecida)
+        hora = ler_hora(campo(col_hora)) if data_envio == data else None
 
         tipo = "receita" if _normalizar(campo(col_tipo)).startswith("receita") else "despesa"
         categoria = _categoria_valida(campo(col_cat), tipo) if campo(col_cat) else None
 
         chave = hashlib.sha1(f"{campo(col_hora)}|{descricao}|{valor_txt}".encode("utf-8")).hexdigest()
         lancamentos.append({
-            "chave": chave, "data": data.isoformat(), "descricao": descricao, "valor": round(valor, 2),
+            "chave": chave, "data": data.isoformat(), "hora": hora, "descricao": descricao, "valor": round(valor, 2),
             "tipo": tipo, "categoria": categoria or categorizar(descricao, tipo),
             "_categoria_informada": categoria is not None, "_tipo_explicito": True,
         })
@@ -176,7 +180,7 @@ def _gravar_novos(lancamentos: list[dict], avisos: list[str]) -> dict:
     # Categoria não escolhida no formulário: usa as regras aprendidas
     sem_categoria = [l for l in novos if not l["_categoria_informada"]]
     aplicar_regras(sem_categoria)
-    registros = [{k: l[k] for k in ("data", "descricao", "categoria", "valor", "tipo")} for l in novos]
+    registros = [{k: l[k] for k in ("data", "hora", "descricao", "categoria", "valor", "tipo")} for l in novos]
     salvar_transacoes(registros)
 
     session.add_all([RespostaImportada(chave=l["chave"]) for l in novos])

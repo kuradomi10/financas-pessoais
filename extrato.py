@@ -19,7 +19,7 @@ import csv
 import io
 import re
 import unicodedata
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from db import Session, Transacao, RegraCategoria
 
@@ -415,9 +415,35 @@ def marcar_duplicados(transacoes: list[dict]) -> list[dict]:
     return transacoes
 
 
+SEM_HORARIO = time(0, 0)  # lançamentos sem horário conhecido ficam à meia-noite (mostrados como "—")
+
+
+def ler_hora(valor) -> time | None:
+    """time, datetime ou texto 'HH:MM[:SS]' -> time. Qualquer outra coisa -> None (sem horário)."""
+    if isinstance(valor, datetime):
+        return valor.time().replace(microsecond=0)
+    if isinstance(valor, time):
+        return valor.replace(microsecond=0)
+    if isinstance(valor, str):
+        m = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", valor)
+        if m:
+            h, mi, s = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+            if h < 24 and mi < 60 and s < 60:
+                return time(h, mi, s)
+    return None
+
+
+def tem_horario(momento) -> bool:
+    """False para lançamentos sem horário conhecido (guardados como 00:00:00)."""
+    return momento is not None and momento.time() != SEM_HORARIO
+
+
 def salvar_transacoes(transacoes: list[dict], aprender: bool = True) -> int:
     """Grava no banco uma lista de transações (dicts com data, descricao, categoria, valor, tipo).
 
+    Cada item pode ter "hora" (datetime.time ou "HH:MM[:SS]") quando o horário real é conhecido.
+    Sem hora, o lançamento fica "sem horário" (guardado como 00:00, mostrado como "—") —
+    é o caso do extrato do banco, que quase nunca informa a hora.
     Com aprender=True, cada lançamento salvo também vira uma regra aprendida.
     """
     session = Session()
@@ -429,8 +455,7 @@ def salvar_transacoes(transacoes: list[dict], aprender: bool = True) -> int:
             data = datetime.strptime(data, "%Y-%m-%d").date()
         elif isinstance(data, datetime):
             data = data.date()
-        # Adiciona a hora atual ao registro vindo do extrato
-        data_com_hora = datetime.combine(data, datetime.now().time())
+        data_com_hora = datetime.combine(data, ler_hora(item.get("hora")) or SEM_HORARIO)
 
         novas_transacoes.append(Transacao(
             data=data_com_hora,

@@ -6,6 +6,7 @@ import streamlit as st
 
 from comum import MESES_EXTENSO, brl, carregar_lancamentos, ocultar, rotulo_mes, titulo
 from db import Session
+from extrato import tem_horario
 
 DIAS_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 
@@ -142,3 +143,27 @@ else:  # Por dia
         tabela(vista, rotulos, "Dia", f"Dia a dia em {rotulo_mes(mes)}", com_guardou=False)
         st.caption("Aparecem só os dias com algum lançamento. O acumulado conta desde o primeiro lançamento.")
         melhor_e_pior(vista, lambda d: f"{pd.Timestamp(d):%d/%m}")
+
+        # Movimentos de um dia, com o horário de cada um
+        dias_do_mes = [pd.Timestamp(d) for d in vista.index[::-1]]  # mais recente primeiro
+        with st.container(border=True):
+            st.markdown("**:material/schedule: Movimentos do dia**")
+            dia = st.selectbox(
+                "Dia", dias_do_mes, label_visibility="collapsed",
+                format_func=lambda d: f"{DIAS_SEMANA[d.weekday()]}, {d:%d/%m/%Y}",
+            )
+            do_dia = df[df["Data"].dt.normalize() == dia].copy()
+            # Com horário primeiro (em ordem), depois os sem horário (ex.: vindos do extrato)
+            do_dia["_tem_hora"] = do_dia["Data"].map(tem_horario)
+            do_dia = do_dia.sort_values(["_tem_hora", "Data"], ascending=[False, True])
+            st.dataframe(
+                pd.DataFrame({
+                    "Hora": [d.strftime("%H:%M") if tem_horario(d) else "—" for d in do_dia["Data"]],
+                    "Descrição": do_dia["Descrição"],
+                    "Categoria": do_dia["Categoria"],
+                    "Valor": [("+ " if t == "receita" else "− ") + brl(v)
+                              for v, t in zip(do_dia["Valor"], do_dia["Tipo"])],
+                }),
+                hide_index=True, width="stretch",
+            )
+            st.caption("\"—\" = sem horário conhecido (por exemplo, lançamentos vindos do extrato do banco).")
