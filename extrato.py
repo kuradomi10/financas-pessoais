@@ -19,7 +19,7 @@ import csv
 import io
 import re
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from db import Session, Transacao, RegraCategoria
 
@@ -362,6 +362,9 @@ def _assinatura(data, descricao: str, valor: float, tipo: str) -> tuple:
     return (data, chave_descricao(descricao), round(float(valor), 2), tipo)
 
 
+DIAS_DE_TOLERANCIA = 2  # para "possível repetido": o banco às vezes registra a compra 1-2 dias depois
+
+
 def marcar_duplicados(transacoes: list[dict]) -> list[dict]:
     """Marca com duplicado=True o que já existe no banco (mesma data, descrição, valor e tipo).
 
@@ -371,8 +374,9 @@ def marcar_duplicados(transacoes: list[dict]) -> list[dict]:
     if not transacoes:
         return transacoes
     datas = [_assinatura(t["data"], t["descricao"], t["valor"], t["tipo"])[0] for t in transacoes]
-    inicio = datetime.combine(min(datas), datetime.min.time())
-    fim = datetime.combine(max(datas), datetime.max.time())
+    # Busca uns dias a mais para os lados, por causa dos "possíveis repetidos" (data próxima)
+    inicio = datetime.combine(min(datas) - timedelta(days=DIAS_DE_TOLERANCIA), datetime.min.time())
+    fim = datetime.combine(max(datas) + timedelta(days=DIAS_DE_TOLERANCIA), datetime.max.time())
 
     session = Session()
     existentes = session.query(Transacao).filter(Transacao.data >= inicio, Transacao.data <= fim).all()
@@ -383,13 +387,31 @@ def marcar_duplicados(transacoes: list[dict]) -> list[dict]:
         chave = _assinatura(e.data, e.descricao or "", e.valor or 0, e.tipo)
         contagem[chave] = contagem.get(chave, 0) + 1
 
+    # 1) Repetido exato: mesma data, descrição, valor e tipo
     for t in transacoes:
         chave = _assinatura(t["data"], t["descricao"], t["valor"], t["tipo"])
+        t["possivel_repetido"] = False
         if contagem.get(chave, 0) > 0:
             t["duplicado"] = True
             contagem[chave] -= 1
         else:
             t["duplicado"] = False
+
+    # 2) Possível repetido: mesmo valor e tipo, data até DIAS_DE_TOLERANCIA de distância, mas
+    #    descrição diferente. Caso típico: "mercado" lançado no celular e "SUPERMERCADO ASSAI" no extrato.
+    #    Cada lançamento do banco só "explica" um do extrato.
+    sobras = []
+    for (data, _desc, valor, tipo), qtd in contagem.items():
+        sobras += [(data, valor, tipo)] * qtd
+    for t in transacoes:
+        if t["duplicado"]:
+            continue
+        data_t, _, valor_t, tipo_t = _assinatura(t["data"], t["descricao"], t["valor"], t["tipo"])
+        for i, (data_e, valor_e, tipo_e) in enumerate(sobras):
+            if valor_e == valor_t and tipo_e == tipo_t and abs((data_e - data_t).days) <= DIAS_DE_TOLERANCIA:
+                t["possivel_repetido"] = True
+                sobras.pop(i)
+                break
     return transacoes
 
 

@@ -35,15 +35,23 @@ if st.button("Ler extrato", icon=":material/document_scanner:", type="primary"):
         else:
             if transacoes:
                 df_prev = pd.DataFrame(
-                    transacoes, columns=["data", "descricao", "categoria", "valor", "tipo", "fonte", "duplicado"]
+                    transacoes,
+                    columns=["data", "descricao", "categoria", "valor", "tipo", "fonte", "duplicado",
+                             "possivel_repetido"],
                 )
                 df_prev["data"] = pd.to_datetime(df_prev["data"], errors="coerce").dt.date
                 duplicado = df_prev.pop("duplicado").fillna(False).astype(bool)
-                # O que já existe no banco vem desmarcado, para não entrar repetido
-                df_prev.insert(0, "importar", ~duplicado)
-                df_prev["aviso"] = duplicado.map({True: "⚠️ já existe no banco", False: ""})
+                parecido = df_prev.pop("possivel_repetido").fillna(False).astype(bool)
+                # O que já existe (ou parece já existir) no banco vem desmarcado, para não entrar repetido
+                df_prev.insert(0, "importar", ~(duplicado | parecido))
+                df_prev["aviso"] = [
+                    "⚠️ já existe no banco" if d else
+                    "⚠️ parece já lançado (mesmo valor, data próxima)" if p else ""
+                    for d, p in zip(duplicado, parecido)
+                ]
                 st.session_state["extrato_preview"] = df_prev
                 st.session_state["extrato_duplicados"] = int(duplicado.sum())
+                st.session_state["extrato_parecidos"] = int(parecido.sum())
             else:
                 st.session_state.pop("extrato_preview", None)
                 st.warning("Nenhuma transação encontrada no extrato.")
@@ -56,6 +64,11 @@ if "extrato_preview" in st.session_state:
     if n_duplicados:
         st.warning(f"{n_duplicados} lançamento(s) deste extrato já estão no banco e vieram desmarcados. "
                    "Se for mesmo uma compra nova (ex.: duas iguais no mesmo dia), é só marcar.")
+    n_parecidos = st.session_state.get("extrato_parecidos", 0)
+    if n_parecidos:
+        st.warning(f"{n_parecidos} lançamento(s) têm o mesmo valor de algo que você já lançou (por exemplo, "
+                   "pelo celular) com data até 2 dias de diferença, e vieram desmarcados. Se for outra compra, "
+                   "é só marcar.")
     df_editado = st.data_editor(
         st.session_state["extrato_preview"],
         hide_index=True,

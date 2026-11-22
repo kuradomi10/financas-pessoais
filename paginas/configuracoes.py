@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 import acesso
+import sincronizar
 from comum import carregar_lancamentos, ocultar, titulo
 from db import Orcamento, RegraCategoria, Session
 from extrato import CATEGORIAS, CATEGORIAS_DESPESA
@@ -152,5 +153,56 @@ if casa and st.button("Esquecer a rede de casa", icon=":material/delete:"):
     acesso.definir_wifi_casa(None)
     st.session_state["extrato_msg"] = "Rede de casa esquecida. O celular agora só entra pelo Tailscale."
     st.rerun()
+
+st.divider()
+
+# --- FORMULÁRIO DO CELULAR (lançar com o computador desligado) ---
+st.subheader(":material/edit_note: Lançar com o computador desligado", anchor=False)
+st.caption("Um Formulário Google no celular guarda os gastos numa planilha. Quando o computador liga, "
+           "o painel traz os novos lançamentos sozinho (no máximo a cada 5 minutos). "
+           "Passo a passo no arquivo COMO_LANCAR_COM_O_PC_DESLIGADO.md.")
+
+link_atual = sincronizar.link_csv()
+if link_atual:
+    st.success("Formulário configurado.", icon=":material/check_circle:")
+    col_sync, col_tirar, _ = st.columns([1, 1, 2])
+    if col_sync.button("Sincronizar agora", icon=":material/sync:", type="primary"):
+        with st.spinner("Buscando respostas do formulário..."):
+            resultado = sincronizar.sincronizar()
+        if resultado["erro"]:
+            st.error(resultado["erro"], icon=":material/error:")
+        else:
+            st.session_state["extrato_msg"] = (f"{resultado['novos']} lançamento(s) novo(s) do formulário."
+                                               if resultado["novos"] else "Nenhuma resposta nova no formulário.")
+            for aviso in resultado["avisos"]:
+                st.warning(aviso)
+            if not resultado["avisos"]:
+                st.rerun()
+    if col_tirar.button("Desligar formulário", icon=":material/link_off:"):
+        sincronizar.salvar_link_csv(None)
+        st.session_state["extrato_msg"] = "Formulário desligado. As respostas já importadas continuam no painel."
+        st.rerun()
+else:
+    st.info("Nenhum formulário configurado ainda.", icon=":material/info:")
+
+with st.form("form_link_csv", clear_on_submit=True, border=False):
+    col_link, col_ok = st.columns([3, 1], vertical_alignment="bottom")
+    novo_link = col_link.text_input(
+        "Link da planilha publicada como CSV" if not link_atual else "Trocar o link da planilha",
+        placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv",
+    )
+    if col_ok.form_submit_button("Salvar link", icon=":material/save:", width="stretch") and novo_link.strip():
+        try:
+            sincronizar.salvar_link_csv(novo_link)
+        except ValueError as erro:
+            st.error(str(erro), icon=":material/error:")
+        else:
+            teste = sincronizar.sincronizar()
+            if teste["erro"]:
+                st.error(f"Link salvo, mas a leitura falhou: {teste['erro']}", icon=":material/error:")
+            else:
+                st.session_state["extrato_msg"] = (f"Formulário configurado. {teste['novos']} lançamento(s) "
+                                                   "trazido(s) da planilha.")
+                st.rerun()
 
 session.close()

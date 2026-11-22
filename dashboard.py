@@ -6,14 +6,16 @@ Rodar:  .\\.venv\\Scripts\\streamlit.exe run dashboard.py
 Este arquivo só verifica o acesso, faz o backup do dia e monta o menu.
 O conteúdo de cada página fica na pasta "paginas/"; o que elas compartilham, em comum.py.
 """
+import os
+import time
+
 import streamlit as st
 
-import comum
 import acesso
+import comum
+import sincronizar
 from acesso import sair, verificar_acesso
 from db import fazer_backup
-
-import os
 
 # Caminhos a partir da pasta do projeto (funciona mesmo rodando de outra pasta)
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(comum.__file__)), "assets")
@@ -35,6 +37,26 @@ except OSError as erro:
 
 # No celular os valores começam ocultos; no computador, visíveis
 st.session_state.setdefault("ocultar_valores", not MODO_ADMIN)
+
+
+# Lançamentos feitos no formulário do celular enquanto o computador estava desligado.
+# Busca no máximo a cada 5 minutos (para todas as telas abertas juntas).
+@st.cache_data(ttl=300, show_spinner=False)
+def _sincronizar_formulario() -> dict | None:
+    if not sincronizar.link_csv():
+        return None
+    resultado = sincronizar.sincronizar()
+    resultado["quando"] = time.time()
+    return resultado
+
+
+_resultado_sync = _sincronizar_formulario()
+if _resultado_sync and _resultado_sync["novos"]:
+    # Avisa uma vez por tela, não a cada clique
+    if st.session_state.get("_sync_avisado") != _resultado_sync["quando"]:
+        st.session_state["_sync_avisado"] = _resultado_sync["quando"]
+        st.toast(f"{_resultado_sync['novos']} lançamento(s) do formulário do celular adicionado(s).",
+                 icon=":material/phone_iphone:")
 
 # --- MENU ---
 st.logo(os.path.join(ASSETS, "logo.svg"), icon_image=os.path.join(ASSETS, "icone.svg"), size="large")

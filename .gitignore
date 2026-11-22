@@ -13,3 +13,6 @@ __pycache__/
 
 # Nome do Wi-Fi da sua casa (configuração local deste computador)
 .streamlit/rede_casa.json
+
+# Link da planilha do formulário do celular (configuração local deste computador)
+.streamlit/formulario.json

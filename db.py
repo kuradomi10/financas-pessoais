@@ -41,6 +41,15 @@ class Orcamento(Base):
     limite = Column(Float, nullable=False)  # em R$ por mês
     atualizado_em = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
+
+# Respostas do formulário do celular que já viraram lançamento (para não importar duas vezes)
+class RespostaImportada(Base):
+    __tablename__ = 'respostas_importadas'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    chave = Column(String, unique=True, nullable=False)  # identifica a resposta (hora + descrição + valor)
+    importado_em = Column(DateTime, default=datetime.now)
+
 # 2. Conexão com o SQLite
 # O arquivo fica na mesma pasta deste script, não importa de onde o app seja executado.
 PASTA_PROJETO = os.path.dirname(os.path.abspath(__file__))
