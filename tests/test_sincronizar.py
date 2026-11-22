@@ -70,6 +70,28 @@ def test_link_invalido_e_recusado(tmp_path, monkeypatch):
     assert sincronizar.link_csv() is None
 
 
+@pytest.mark.parametrize("colado, esperado", [
+    # Publicado como "Página da web" (o padrão do Google)
+    ("https://docs.google.com/spreadsheets/d/e/2PACX-abc/pubhtml",
+     "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?output=csv"),
+    ("https://docs.google.com/spreadsheets/d/e/2PACX-abc/pubhtml?gid=638917249&single=true",
+     "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?gid=638917249&single=true&output=csv"),
+    # Já em CSV: fica igual
+    ("  https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?gid=1&single=true&output=csv  ",
+     "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?gid=1&single=true&output=csv"),
+    # Outro formato publicado (ex.: PDF) vira CSV
+    ("https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?output=pdf",
+     "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?output=csv"),
+])
+def test_normaliza_link_publicado(colado, esperado):
+    assert sincronizar.normalizar_link(colado) == esperado
+
+
+def test_link_de_edicao_tem_mensagem_clara():
+    with pytest.raises(ValueError, match="edição"):
+        sincronizar.normalizar_link("https://docs.google.com/spreadsheets/d/1AgxkzOne/edit?gid=0")
+
+
 def test_extrato_avisa_possivel_repetido():
     # Lançado pelo celular: "mercado" 45,90 no dia 22
     salvar_transacoes([dict(data="2026-11-22", descricao="mercado", categoria="Alimentação",

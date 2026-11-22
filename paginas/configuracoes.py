@@ -188,8 +188,8 @@ else:
 with st.form("form_link_csv", clear_on_submit=True, border=False):
     col_link, col_ok = st.columns([3, 1], vertical_alignment="bottom")
     novo_link = col_link.text_input(
-        "Link da planilha publicada como CSV" if not link_atual else "Trocar o link da planilha",
-        placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv",
+        "Link de \"Publicar na Web\" da planilha" if not link_atual else "Trocar o link da planilha",
+        placeholder="https://docs.google.com/spreadsheets/d/e/...  (página da web ou CSV, tanto faz)",
     )
     if col_ok.form_submit_button("Salvar link", icon=":material/save:", width="stretch") and novo_link.strip():
         try:

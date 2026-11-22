@@ -17,6 +17,7 @@ import os
 import threading
 import urllib.request
 from datetime import datetime
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from db import RespostaImportada, Session
 from extrato import (
@@ -40,15 +41,36 @@ def link_csv() -> str | None:
         return None
 
 
+def normalizar_link(url: str) -> str:
+    """Aceita o link de "Publicar na Web" em qualquer formato (página da web ou CSV) e devolve o do CSV.
+
+    Ex.: .../pubhtml            -> .../pub?output=csv
+         .../pub?gid=1&single=true&output=html -> .../pub?gid=1&single=true&output=csv
+    """
+    url = url.strip()
+    partes = urlsplit(url)
+    if not url.startswith(PREFIXO_VALIDO):
+        raise ValueError("Esse não é um link do Google Planilhas. Use o link que aparece em "
+                         "Arquivo → Compartilhar → Publicar na Web.")
+    if "/d/e/" not in partes.path:
+        raise ValueError("Esse é o link de edição da planilha, que só abre com login. Use o link que aparece "
+                         "em Arquivo → Compartilhar → Publicar na Web (ele contém /d/e/).")
+    caminho = partes.path
+    if caminho.endswith("/pubhtml"):
+        caminho = caminho[: -len("html")]
+    if not caminho.endswith("/pub"):
+        raise ValueError("Não reconheci esse link. Use o link que aparece em "
+                         "Arquivo → Compartilhar → Publicar na Web.")
+    parametros = [(k, v) for k, v in parse_qsl(partes.query) if k != "output"] + [("output", "csv")]
+    return urlunsplit((partes.scheme, partes.netloc, caminho, urlencode(parametros), ""))
+
+
 def salvar_link_csv(url: str | None):
     if not url:
         if os.path.exists(ARQUIVO_CONFIG):
             os.remove(ARQUIVO_CONFIG)
         return
-    url = url.strip()
-    if not url.startswith(PREFIXO_VALIDO) or "output=csv" not in url:
-        raise ValueError("O link precisa ser o da planilha publicada como CSV "
-                         "(começa com https://docs.google.com/spreadsheets/ e termina com output=csv).")
+    url = normalizar_link(url)
     os.makedirs(os.path.dirname(ARQUIVO_CONFIG), exist_ok=True)
     with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as f:
         json.dump({"csv_url": url}, f)

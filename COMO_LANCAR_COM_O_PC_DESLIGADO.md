@@ -42,8 +42,9 @@ Como o painel usa cada campo:
 2. Na primeira lista, escolha a aba das respostas (algo como **Respostas ao formulário 1**).
 3. Na segunda lista, escolha **Valores separados por vírgula (.csv)**.
 4. Clique em **Publicar** e confirme.
-5. **Copie o link** que aparece. Ele começa com `https://docs.google.com/spreadsheets/` e termina com
-   `output=csv`.
+5. **Copie o link** que aparece. Ele começa com `https://docs.google.com/spreadsheets/d/e/`.
+   Se você publicou como "Página da web" em vez de CSV, não tem problema: o painel converte o link
+   sozinho. Só não serve o link da barra de endereço da planilha (o que termina com `/edit`).
 
 ## 4. Colar o link no painel
 
