@@ -51,7 +51,7 @@ OCULTO = "R$ ••••"
 # Estados que precisam sobreviver à troca de página
 CHAVES_PERSISTENTES = ["filtro_periodo", "filtro_tipo", "filtro_categorias", "filtro_busca",
                        "filtro_de", "filtro_ate", "orcamento_mes", "visao_evolucao", "categoria_detalhe",
-                       "historico_ano"]
+                       "historico_ano", "historico_visao", "historico_mes_dia"]
 PADROES_FILTRO = {"filtro_tipo": "Todos", "filtro_categorias": [], "filtro_busca": ""}
 PERIODOS_DE_UM_MES = ("Este mês", "Mês passado")
 
