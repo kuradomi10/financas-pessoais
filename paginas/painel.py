@@ -219,6 +219,56 @@ with col_rosca.container(border=True):
         )
         st.plotly_chart(fig_rosca, width="stretch", config={"displayModeBar": False})
 
+# Ranking: categorias da que mais gastou para a que menos, no período escolhido
+if not despesas.empty:
+    with st.container(border=True):
+        st.markdown("**Despesas por categoria**")
+        ranking = despesas.groupby("Categoria")["Valor"].sum().sort_values(ascending=False)
+        pcts = ranking / ranking.sum() * 100
+        rotulos_barras = [
+            f"{p:.0f}%" if OCULTAR else f"{brl(v)}  ·  {p:.0f}%" for v, p in zip(ranking.values, pcts.values)
+        ]
+        fig_rank = go.Figure(go.Bar(
+            x=ranking.values, y=ranking.index, orientation="h",
+            marker=dict(color=[COR_CATEGORIA.get(c, "#8a8984") for c in ranking.index]),
+            text=rotulos_barras, textposition="outside", cliponaxis=False,
+            hovertemplate="%{y}: " + ("%{customdata:.0f}%" if OCULTAR else "R$ %{x:,.2f} (%{customdata:.0f}%)")
+                          + "<extra></extra>",
+            customdata=pcts.values,
+        ))
+        fig_rank.update_layout(
+            separators=",.", barcornerradius=4, bargap=0.35, showlegend=False,
+            # Altura cresce com o número de categorias; espaço à direita para o valor
+            height=60 + 44 * len(ranking), margin=dict(t=6, b=6, l=10, r=140),
+        )
+        fig_rank.update_xaxes(visible=False, range=[0, ranking.max() * 1.02])
+        fig_rank.update_yaxes(autorange="reversed", showgrid=False, ticks="", ticksuffix="  ")
+        st.plotly_chart(fig_rank, width="stretch", config={"displayModeBar": False})
+
+# Lançamentos de uma categoria, escolhida pelos botões
+# (o Streamlit não aceita clique nas fatias da pizza/rosca, por isso os botões)
+if not despesas.empty:
+    ordem_det = despesas.groupby("Categoria")["Valor"].sum().sort_values(ascending=False).index.tolist()
+    if st.session_state.get("categoria_detalhe") not in ordem_det:
+        st.session_state.pop("categoria_detalhe", None)
+
+    with st.container(border=True):
+        st.markdown("**:material/receipt_long: Ver lançamentos de uma categoria**")
+        cat_escolhida = st.pills("Categoria", ordem_det, key="categoria_detalhe", label_visibility="collapsed")
+        if not cat_escolhida:
+            st.caption("Toque numa categoria para ver os lançamentos dela no período.")
+        else:
+            itens = despesas[despesas["Categoria"] == cat_escolhida].sort_values("Valor", ascending=False)
+            total_cat = itens["Valor"].sum()
+            pct_cat = total_cat / despesas["Valor"].sum() * 100
+            st.caption((f"{len(itens)} lançamento(s) · total {brl(total_cat)} · "
+                        f"{pct_cat:.0f}% das despesas do período").replace("$", "\\$"))
+            tabela_cat = itens[["Data", "Descrição", "Valor"]].copy()
+            tabela_cat["Data"] = tabela_cat["Data"].dt.date
+            tabela_cat["Valor"] = tabela_cat["Valor"].map(brl)
+            st.dataframe(tabela_cat, hide_index=True, width="stretch",
+                         column_config={"Data": st.column_config.DateColumn("Data", format="DD/MM/YYYY")})
+
 # Receitas e despesas: por mês, por ano ou desde o início (barras deitadas)
 def barras_deitadas(rotulos_y: list[str], receitas_v, despesas_v):
     """Receitas e despesas lado a lado, uma linha por mês/ano, com o valor na ponta da barra."""
@@ -303,32 +353,6 @@ with st.container(border=True):
         fig_acum.update_yaxes(tickprefix="R$ ", tickformat=",.0f", gridcolor="rgba(128,128,128,0.15)",
                               zeroline=False, showticklabels=not OCULTAR)
         st.plotly_chart(fig_acum, width="stretch", config={"displayModeBar": False})
-
-# Ranking: categorias da que mais gastou para a que menos, no período escolhido
-if not despesas.empty:
-    with st.container(border=True):
-        st.markdown("**Despesas por categoria**")
-        ranking = despesas.groupby("Categoria")["Valor"].sum().sort_values(ascending=False)
-        pcts = ranking / ranking.sum() * 100
-        rotulos_barras = [
-            f"{p:.0f}%" if OCULTAR else f"{brl(v)}  ·  {p:.0f}%" for v, p in zip(ranking.values, pcts.values)
-        ]
-        fig_rank = go.Figure(go.Bar(
-            x=ranking.values, y=ranking.index, orientation="h",
-            marker=dict(color=[COR_CATEGORIA.get(c, "#8a8984") for c in ranking.index]),
-            text=rotulos_barras, textposition="outside", cliponaxis=False,
-            hovertemplate="%{y}: " + ("%{customdata:.0f}%" if OCULTAR else "R$ %{x:,.2f} (%{customdata:.0f}%)")
-                          + "<extra></extra>",
-            customdata=pcts.values,
-        ))
-        fig_rank.update_layout(
-            separators=",.", barcornerradius=4, bargap=0.35, showlegend=False,
-            # Altura cresce com o número de categorias; espaço à direita para o valor
-            height=60 + 44 * len(ranking), margin=dict(t=6, b=6, l=10, r=140),
-        )
-        fig_rank.update_xaxes(visible=False, range=[0, ranking.max() * 1.02])
-        fig_rank.update_yaxes(autorange="reversed", showgrid=False, ticks="", ticksuffix="  ")
-        st.plotly_chart(fig_rank, width="stretch", config={"displayModeBar": False})
 
 with st.expander("Ver os números por mês", icon=":material/table_chart:"):
     tabela_mes = mensal.rename(columns={"receita": "Receitas", "despesa": "Despesas"})
