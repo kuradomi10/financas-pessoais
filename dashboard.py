@@ -63,6 +63,7 @@ st.logo(os.path.join(ASSETS, "logo.svg"), icon_image=os.path.join(ASSETS, "icone
 paginas = [
     st.Page("paginas/painel.py", title="Painel", icon=":material/dashboard:", default=True),
     st.Page("paginas/lancamentos.py", title="Lançamentos", icon=":material/receipt_long:"),
+    st.Page("paginas/historico.py", title="Histórico", icon=":material/history:"),
 ]
 if MODO_ADMIN:
     paginas += [
