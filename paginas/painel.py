@@ -7,13 +7,16 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from comum import (
-    COR_CATEGORIA, COR_FUNDO, COR_STATUS, COR_TIPO, MESES_EXTENSO, OCULTO, PERIODOS_DE_UM_MES,
+    COR_STATUS, MESES_EXTENSO, OCULTO, PERIODOS_DE_UM_MES, cores,
     brl, carregar_lancamentos, filtrar, legenda_periodo, modo_admin, nome_periodo, ocultar, rotulo_mes, titulo,
 )
 from db import Orcamento, Session
 from extrato import CATEGORIAS_DESPESA
 
 OCULTAR = ocultar()
+# Cores do tema de quem está vendo (claro ou escuro)
+_cores = cores()
+COR_TIPO, COR_CATEGORIA = _cores["tipo"], _cores["categoria"]
 session = Session()
 df = carregar_lancamentos(session)
 limites = {o.categoria: o.limite for o in session.query(Orcamento).all() if o.limite and o.limite > 0}
@@ -183,7 +186,9 @@ with col_rosca.container(border=True):
             labels=ordem_cat, values=[por_cat[c] for c in ordem_cat], hole=0.62, sort=False,
             direction="clockwise",
             marker=dict(colors=[COR_CATEGORIA.get(c, "#8a8984") for c in ordem_cat],
-                        line=dict(color=COR_FUNDO, width=2)),
+                        # Separador branco fino: fica bom no tema claro e no escuro (o tema informado
+                        # pelo Streamlit às vezes não bate com o que aparece, e dava contorno preto)
+                        line=dict(color="rgba(255,255,255,0.9)", width=1.5)),
             textinfo="percent", textposition="inside", insidetextorientation="horizontal",
             hovertemplate="%{label}: " + ("%{percent}" if OCULTAR else "R$ %{value:,.2f} (%{percent})")
                           + "<extra></extra>",
@@ -216,29 +221,31 @@ with col_meses.container(border=True):
                             zeroline=False, showticklabels=not OCULTAR)
     st.plotly_chart(fig_mensal, width="stretch", config={"displayModeBar": False})
 
-# Despesas por categoria em cada mês (só faz sentido com mais de um mês)
-if len(meses) > 1 and not despesas.empty:
+# Ranking: categorias da que mais gastou para a que menos, no período escolhido
+if not despesas.empty:
     with st.container(border=True):
-        st.markdown("**Despesas por categoria em cada mês**")
-        por_categoria = (
-            despesas.pivot_table(index="MesInicio", columns="Categoria", values="Valor", aggfunc="sum", fill_value=0)
-            .reindex(index=meses, fill_value=0)
+        st.markdown("**Despesas por categoria**")
+        ranking = despesas.groupby("Categoria")["Valor"].sum().sort_values(ascending=False)
+        pcts = ranking / ranking.sum() * 100
+        rotulos_barras = [
+            f"{p:.0f}%" if OCULTAR else f"{brl(v)}  ·  {p:.0f}%" for v, p in zip(ranking.values, pcts.values)
+        ]
+        fig_rank = go.Figure(go.Bar(
+            x=ranking.values, y=ranking.index, orientation="h",
+            marker=dict(color=[COR_CATEGORIA.get(c, "#8a8984") for c in ranking.index]),
+            text=rotulos_barras, textposition="outside", cliponaxis=False,
+            hovertemplate="%{y}: " + ("%{customdata:.0f}%" if OCULTAR else "R$ %{x:,.2f} (%{customdata:.0f}%)")
+                          + "<extra></extra>",
+            customdata=pcts.values,
+        ))
+        fig_rank.update_layout(
+            separators=",.", barcornerradius=4, bargap=0.35, showlegend=False,
+            # Altura cresce com o número de categorias; espaço à direita para o valor
+            height=60 + 44 * len(ranking), margin=dict(t=6, b=6, l=10, r=140),
         )
-        ordem = [c for c in CATEGORIAS_DESPESA if c in por_categoria.columns]
-        ordem += [c for c in por_categoria.columns if c not in ordem]
-        fig_cat = go.Figure()
-        for categoria in ordem:
-            fig_cat.add_bar(
-                x=rotulos, y=por_categoria[categoria], name=categoria,
-                marker=dict(color=COR_CATEGORIA.get(categoria, "#8a8984"), line=dict(color=COR_FUNDO, width=2)),
-                hovertemplate=HOVER_VALOR,
-            )
-        fig_cat.update_layout(**LAYOUT_BASE, barmode="stack", bargap=0.35, barcornerradius=4, hovermode="x unified",
-                              legend=dict(orientation="h", yanchor="top", y=-0.12, x=0, traceorder="normal"))
-        fig_cat.update_xaxes(type="category", showgrid=False)
-        fig_cat.update_yaxes(tickprefix="R$ ", tickformat=",.0f", gridcolor="rgba(128,128,128,0.15)",
-                             zeroline=False, showticklabels=not OCULTAR)
-        st.plotly_chart(fig_cat, width="stretch", config={"displayModeBar": False})
+        fig_rank.update_xaxes(visible=False, range=[0, ranking.max() * 1.02])
+        fig_rank.update_yaxes(autorange="reversed", showgrid=False, ticks="", ticksuffix="  ")
+        st.plotly_chart(fig_rank, width="stretch", config={"displayModeBar": False})
 
 with st.expander("Ver os números por mês", icon=":material/table_chart:"):
     tabela_mes = mensal.rename(columns={"receita": "Receitas", "despesa": "Despesas"})

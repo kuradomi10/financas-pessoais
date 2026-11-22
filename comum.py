@@ -9,16 +9,27 @@ from db import Transacao
 from extrato import CATEGORIAS, CATEGORIAS_DESPESA
 
 # --- CORES DOS GRÁFICOS (validadas para daltonismo, uma versão para cada tema) ---
-TEMA_ESCURO = st.context.theme.type != "light"
-if TEMA_ESCURO:
-    COR_FUNDO, COR_TEXTO_2 = "#0e1117", "#c3c2b7"
-    PALETA = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
-else:
-    COR_FUNDO, COR_TEXTO_2 = "#ffffff", "#52514e"
-    PALETA = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-COR_TIPO = {"receita": PALETA[0], "despesa": PALETA[1]}
-# Cada categoria tem sempre a mesma cor, mesmo quando alguma some do filtro
-COR_CATEGORIA = dict(zip(CATEGORIAS_DESPESA, PALETA))
+PALETA_ESCURA = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
+PALETA_CLARA = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+
+
+def cores() -> dict:
+    """Cores para o tema de QUEM ESTÁ VENDO (claro ou escuro), calculadas a cada abertura da página.
+
+    Calcular uma vez só, quando o painel liga, faz um celular no tema claro herdar as cores do
+    computador no tema escuro (ex.: contornos pretos nos gráficos).
+    """
+    escuro = st.context.theme.type != "light"
+    paleta = PALETA_ESCURA if escuro else PALETA_CLARA
+    return {
+        "fundo": "#0e1117" if escuro else "#ffffff",
+        "texto_2": "#c3c2b7" if escuro else "#52514e",
+        "tipo": {"receita": paleta[0], "despesa": paleta[1]},
+        # Cada categoria tem sempre a mesma cor, mesmo quando alguma some do filtro
+        "categoria": dict(zip(CATEGORIAS_DESPESA, paleta)),
+    }
+
+
 # Cores de situação (orçamento): sempre com ícone e texto junto, nunca só a cor
 COR_STATUS = {"ok": "#0ca30c", "atencao": "#fab219", "estourou": "#d03b3b"}
 MESES_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
