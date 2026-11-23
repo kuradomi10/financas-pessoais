@@ -11,6 +11,32 @@ import time
 
 import streamlit as st
 
+# --- CÓDIGO ATUALIZADO? ---
+# O Streamlit relê as páginas a cada clique, mas guarda na memória os módulos (db, extrato, comum...)
+# do jeito que estavam quando o painel foi aberto. Se eles mudarem com o painel aberto, as páginas
+# novas procuram coisas que a versão antiga não tem e dá erro. Aqui o painel percebe isso e pede
+# para reiniciar, em vez de mostrar um erro confuso.
+_PASTA = os.path.dirname(os.path.abspath(__file__))
+_MODULOS = ["acesso.py", "comum.py", "db.py", "extrato.py", "sincronizar.py"]
+
+
+@st.cache_resource
+def _momento_em_que_o_painel_abriu() -> float:
+    return time.time()
+
+
+_abriu_em = _momento_em_que_o_painel_abriu()
+_mudados = [m for m in _MODULOS
+            if os.path.exists(os.path.join(_PASTA, m)) and os.path.getmtime(os.path.join(_PASTA, m)) > _abriu_em]
+if _mudados:
+    st.warning("O sistema foi atualizado enquanto o painel estava aberto. Para usar a versão nova, "
+               "**feche e abra o painel de novo**:", icon=":material/system_update:")
+    st.markdown("- Se abriu pelo **Abrir painel.bat**: feche a janela preta e dê dois cliques nele de novo.\n"
+                "- Se abriu pelo terminal: aperte **Ctrl + C** e rode de novo o comando abaixo.")
+    st.code(r".\.venv\Scripts\streamlit.exe run dashboard.py", language="powershell")
+    st.caption("Arquivos alterados: " + ", ".join(_mudados))
+    st.stop()
+
 import acesso
 import comum
 import sincronizar
