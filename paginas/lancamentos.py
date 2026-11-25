@@ -16,7 +16,7 @@ session = Session()
 titulo("Lançamentos")
 
 # --- BARRA DE AÇÕES: Novo (todos) e Editar (só no computador) ---
-col_novo, col_editar, _ = st.columns([1.2, 1, 3], vertical_alignment="center")
+col_novo, col_editar, _ = st.columns([1.5, 1.2, 2.3], vertical_alignment="center")
 with col_novo.popover("Novo lançamento", icon=":material/add:", type="primary", width="stretch"):
     with st.form("form_adicionar", clear_on_submit=True):
         col_data, col_hora = st.columns(2)
@@ -51,9 +51,20 @@ with col_novo.popover("Novo lançamento", icon=":material/add:", type="primary",
             session.close()
             st.rerun()
 
+def _alternar_edicao():
+    st.session_state["lanc_editar"] = not st.session_state.get("lanc_editar", False)
+
+
 EDITANDO = False
 if modo_admin():
-    EDITANDO = col_editar.toggle("Editar", key="lanc_editar", help="Mostra a tabela para editar ou excluir")
+    EDITANDO = st.session_state.get("lanc_editar", False)
+    # Botão que muda de nome: "Editar" abre a tabela; "Concluir edição" volta para a lista
+    col_editar.button(
+        "Concluir edição" if EDITANDO else "Editar",
+        icon=":material/check:" if EDITANDO else ":material/edit:",
+        on_click=_alternar_edicao, width="stretch",
+        help=None if EDITANDO else "Mostra a tabela para editar ou excluir lançamentos",
+    )
 
 # --- LISTA ---
 df = carregar_lancamentos(session)
