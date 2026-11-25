@@ -48,6 +48,16 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(comum.__file__)), "assets"
 
 st.set_page_config(page_title="Finanças", page_icon=os.path.join(ASSETS, "icone.svg"), layout="wide")
 
+# Acabamento: menos espaço vazio no topo (sem ficar atrás da barra de 60 px do Streamlit),
+# largura confortável em telas grandes e cartões compactos no celular (sem o minigráfico)
+st.html("""<style>
+[data-testid="stMainBlockContainer"] { padding-top: 4.5rem; padding-bottom: 3rem; max-width: 1180px; }
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding-top: 4.25rem; }
+  [data-testid="stMetricChart"] { display: none !important; }
+}
+</style>""")
+
 # --- ACESSO ---
 # Computador = administração (tudo). Celular pelo Tailscale = usuário (com senha):
 # vê o painel e lança gastos; importar, editar, excluir e configurações ficam só no computador.

@@ -24,3 +24,6 @@ serverAddress = "localhost"
 primaryColor = "#1D9E75"
 baseRadius = "medium"
 showWidgetBorder = true
+# Fonte Inter (Google Fonts); se não carregar, usa a fonte padrão do sistema
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"

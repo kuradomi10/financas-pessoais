@@ -1,19 +1,23 @@
-"""Lançar gastos/receitas e ver a lista. No computador, a lista também permite editar e excluir."""
+"""Lançamentos: a lista no estilo extrato do banco, o botão de novo lançamento e (no computador) a edição."""
+import html
 from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
 
-from comum import brl, carregar_lancamentos, filtrar, legenda_periodo, modo_admin, ocultar, titulo
+from comum import (
+    DIAS_SEMANA, ICONE_CATEGORIA, brl, carregar_lancamentos, cores, filtrar, legenda_periodo, modo_admin,
+    ocultar, titulo,
+)
 from db import Session, Transacao
-from extrato import CATEGORIAS, SEM_HORARIO, aprender_regras, tem_horario
+from extrato import CATEGORIAS, CATEGORIAS_RECEITA, SEM_HORARIO, aprender_regras, tem_horario
 
 session = Session()
 titulo("Lançamentos")
 
-# --- NOVO LANÇAMENTO ---
-with st.expander("Novo lançamento", icon=":material/add_circle:", expanded=not modo_admin(),
-                 key="secao_novo_lancamento"):
+# --- BARRA DE AÇÕES: Novo (todos) e Editar (só no computador) ---
+col_novo, col_editar, _ = st.columns([1.2, 1, 3], vertical_alignment="center")
+with col_novo.popover("Novo lançamento", icon=":material/add:", type="primary", width="stretch"):
     with st.form("form_adicionar", clear_on_submit=True):
         col_data, col_hora = st.columns(2)
         data_input = col_data.date_input("Data", value=date.today(), format="DD/MM/YYYY")
@@ -47,6 +51,10 @@ with st.expander("Novo lançamento", icon=":material/add_circle:", expanded=not 
             session.close()
             st.rerun()
 
+EDITANDO = False
+if modo_admin():
+    EDITANDO = col_editar.toggle("Editar", key="lanc_editar", help="Mostra a tabela para editar ou excluir")
+
 # --- LISTA ---
 df = carregar_lancamentos(session)
 if df.empty:
@@ -63,34 +71,24 @@ if df_filtrado.empty:
     session.close()
     st.stop()
 
-# Editar e excluir: só no computador e com os valores visíveis
-EDITAVEL = modo_admin() and not ocultar()
-if EDITAVEL:
+if EDITANDO:
+    if ocultar():
+        st.caption("Desligue \"Ocultar valores\" para editar ou excluir lançamentos.")
+        session.close()
+        st.stop()
     st.caption("Clique numa célula para editar. Para excluir, marque a última coluna. "
                "Nada muda no banco até você clicar em \"Salvar alterações\".")
-elif modo_admin():
-    st.caption("Desligue \"Ocultar valores\" para editar ou excluir lançamentos.")
+    df_tabela = df_filtrado[["ID", "Data", "Descrição", "Categoria", "Valor", "Tipo"]].copy()
+    # Hora em coluna própria; lançamento sem horário conhecido (ex.: extrato do banco) fica vazio
+    df_tabela.insert(2, "Hora", [d.time() if tem_horario(d) else None for d in df_tabela["Data"]])
+    df_tabela["_ordem"] = df_tabela["Data"]
+    df_tabela["Data"] = df_tabela["Data"].dt.date
+    df_tabela = df_tabela.sort_values(["_ordem", "ID"], ascending=False).drop(columns="_ordem").reset_index(drop=True)
+    df_tabela["Excluir"] = False
+    # A chave muda junto com as linhas mostradas: trocar o filtro descarta edições pendentes,
+    # para uma edição nunca cair na linha errada
+    chave_editor = f"editor_lancamentos_{hash(tuple(df_tabela['ID']))}"
 
-df_tabela = df_filtrado[["ID", "Data", "Descrição", "Categoria", "Valor", "Tipo"]].copy()
-# Hora em coluna própria; lançamento sem horário conhecido (ex.: extrato do banco) fica vazio
-df_tabela.insert(2, "Hora", [d.time() if tem_horario(d) else None for d in df_tabela["Data"]])
-df_tabela["_ordem"] = df_tabela["Data"]
-df_tabela["Data"] = df_tabela["Data"].dt.date
-df_tabela = df_tabela.sort_values(["_ordem", "ID"], ascending=False).drop(columns="_ordem").reset_index(drop=True)
-df_tabela["Excluir"] = False
-# A chave muda junto com as linhas mostradas: trocar o filtro descarta edições pendentes,
-# para uma edição nunca cair na linha errada
-chave_editor = f"editor_lancamentos_{hash(tuple(df_tabela['ID']))}"
-
-if not EDITAVEL:
-    df_leitura = df_tabela.drop(columns=["ID", "Excluir"])
-    df_leitura["Valor"] = df_leitura["Valor"].map(brl)
-    df_leitura["Hora"] = [h.strftime("%H:%M") if h else "—" for h in df_leitura["Hora"]]
-    st.dataframe(
-        df_leitura, hide_index=True, width="stretch",
-        column_config={"Data": st.column_config.DateColumn("Data", format="DD/MM/YYYY")},
-    )
-else:
     tabela_editada = st.data_editor(
         df_tabela,
         hide_index=True,
@@ -166,5 +164,75 @@ else:
         if col_cancelar.button("Desfazer"):
             st.session_state.pop(chave_editor, None)
             st.rerun()
+    session.close()
+    st.stop()
+
+
+# ---------- Extrato: agrupado por dia, como no app do banco ----------
+_cores = cores()
+
+
+def cor_de(categoria: str, tipo: str) -> str:
+    if tipo == "receita" or categoria in CATEGORIAS_RECEITA:
+        return _cores["tipo"]["receita"]
+    return _cores["categoria"].get(categoria, "#8a8984")
+
+
+def linha_html(r) -> str:
+    cor = cor_de(r["Categoria"], r["Tipo"])
+    icone = ICONE_CATEGORIA.get(r["Categoria"], "payments")
+    hora = r["Data"].strftime("%H:%M") if tem_horario(r["Data"]) else "—"
+    receita = r["Tipo"] == "receita"
+    valor = ("+ " if receita else "− ") + brl(r["Valor"])
+    estilo_valor = "color:#1D9E75;" if receita else ""
+    return (
+        '<div style="display:flex;align-items:center;gap:12px;padding:10px 2px;'
+        'border-bottom:1px solid rgba(128,128,128,.16)">'
+        f'<div style="width:38px;height:38px;border-radius:50%;background:{cor}22;color:{cor};flex-shrink:0;'
+        'display:flex;align-items:center;justify-content:center">'
+        f'<span style="font-family:&quot;Material Symbols Rounded&quot;;font-size:20px;line-height:1">{icone}</span></div>'
+        '<div style="flex:1;min-width:0">'
+        f'<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{html.escape(r["Descrição"])}</div>'
+        '<div style="font-size:.78em;margin-top:3px;display:flex;gap:8px;align-items:center;opacity:.9">'
+        f'<span style="background:{cor}22;color:{cor};padding:1px 9px;border-radius:999px;font-weight:600">'
+        f'{html.escape(r["Categoria"])}</span><span style="opacity:.7">{hora}</span></div></div>'
+        f'<div style="font-weight:600;white-space:nowrap;{estilo_valor}">{valor}</div></div>'
+    )
+
+
+def nome_dia(d: date) -> str:
+    hoje = date.today()
+    base = f"{DIAS_SEMANA[d.weekday()]}, {d:%d/%m}"
+    if d == hoje:
+        return f"Hoje · {base}"
+    if (hoje - d).days == 1:
+        return f"Ontem · {base}"
+    return base
+
+
+ordenado = df_filtrado.sort_values(["Data", "ID"], ascending=False)
+# Mostra aos poucos para a página não ficar pesada com centenas de lançamentos
+st.session_state.setdefault("lanc_limite", 60)
+visiveis = ordenado.head(st.session_state["lanc_limite"])
+
+partes = []
+for dia, grupo in visiveis.groupby(visiveis["Data"].dt.date, sort=False):
+    total_dia = grupo.loc[grupo["Tipo"] == "receita", "Valor"].sum() - grupo.loc[grupo["Tipo"] == "despesa", "Valor"].sum()
+    sinal = "+ " if total_dia >= 0 else "− "
+    partes.append(
+        '<div style="display:flex;justify-content:space-between;font-size:.8em;font-weight:600;opacity:.7;'
+        f'margin:16px 2px 2px;text-transform:none">'
+        f'<span>{nome_dia(dia)}</span><span>{sinal}{brl(abs(total_dia))}</span></div>'
+    )
+    partes += [linha_html(r) for _, r in grupo.iterrows()]
+
+with st.container(border=True):
+    st.html("".join(partes))
+
+if len(ordenado) > len(visiveis):
+    faltam = len(ordenado) - len(visiveis)
+    if st.button(f"Mostrar mais ({faltam} restante(s))", icon=":material/expand_more:"):
+        st.session_state["lanc_limite"] += 60
+        st.rerun()
 
 session.close()

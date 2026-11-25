@@ -32,6 +32,14 @@ def cores() -> dict:
 
 # Cores de situação (orçamento): sempre com ícone e texto junto, nunca só a cor
 COR_STATUS = {"ok": "#0ca30c", "atencao": "#fab219", "estourou": "#d03b3b"}
+# Ícone de cada categoria (nomes dos ícones "Material Symbols" do Google)
+ICONE_CATEGORIA = {
+    "Alimentação": "restaurant", "Moradia": "home", "Transporte": "directions_car", "Lazer": "celebration",
+    "Saúde": "medical_services", "Assinaturas": "subscriptions", "Dívidas": "credit_card",
+    "Outros": "more_horiz", "Salário": "payments", "Renda extra": "work", "Rendimentos": "trending_up",
+    "Reembolso": "undo", "Outras receitas": "add_card",
+}
+DIAS_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 MESES_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 MESES_EXTENSO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
                  "setembro", "outubro", "novembro", "dezembro"]
@@ -51,7 +59,7 @@ OCULTO = "R$ ••••"
 # Estados que precisam sobreviver à troca de página
 CHAVES_PERSISTENTES = ["filtro_periodo", "filtro_tipo", "filtro_categorias", "filtro_busca",
                        "filtro_de", "filtro_ate", "orcamento_mes", "visao_evolucao", "categoria_detalhe",
-                       "historico_ano", "historico_visao", "historico_mes_dia"]
+                       "historico_ano", "historico_visao", "historico_mes_dia", "painel_aba", "config_aba"]
 PADROES_FILTRO = {"filtro_tipo": "Todos", "filtro_categorias": [], "filtro_busca": ""}
 PERIODOS_DE_UM_MES = ("Este mês", "Mês passado")
 
