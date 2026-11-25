@@ -92,18 +92,19 @@ def barras_deitadas(rotulos_y: list[str], receitas_v, despesas_v):
         fig.add_bar(
             y=rotulos_y, x=valores, name=nome, orientation="h", marker_color=cor,
             text=["" if (OCULTAR or v == 0) else brl(v) for v in valores],
-            textposition="outside", cliponaxis=False,
+            textposition="auto", insidetextanchor="end", cliponaxis=False,
             hovertemplate=nome + ": " + (OCULTO if OCULTAR else "R$ %{x:,.2f}") + "<extra></extra>",
         )
     maior = max([*receitas_v, *despesas_v, 1])
     fig.update_layout(
         separators=",.", barmode="group", bargap=0.28, bargroupgap=0.06, barcornerradius=4,
         # Altura cresce com o número de linhas; espaço à direita para o valor
-        height=80 + 64 * len(rotulos_y), margin=dict(t=6, b=6, l=10, r=130),
+        height=80 + 64 * len(rotulos_y), margin=dict(t=6, b=6, l=0, r=10),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, traceorder="normal"),
     )
-    fig.update_xaxes(visible=False, range=[0, maior * 1.02])
-    fig.update_yaxes(autorange="reversed", type="category", showgrid=False, ticksuffix="  ")
+    # A barra maior ocupa ~75% da largura: sobra espaço para o valor sem encostar na barra
+    fig.update_xaxes(visible=False, range=[0, maior * 1.35])
+    fig.update_yaxes(autorange="reversed", type="category", showgrid=False, ticksuffix="  ", automargin=True)
     return fig
 
 
@@ -275,7 +276,7 @@ with aba_categorias:
             fig_rank = go.Figure(go.Bar(
                 x=ranking.values, y=ranking.index, orientation="h",
                 marker=dict(color=[COR_CATEGORIA.get(c, "#8a8984") for c in ranking.index]),
-                text=rotulos_barras, textposition="outside", cliponaxis=False,
+                text=rotulos_barras, textposition="auto", insidetextanchor="end", cliponaxis=False,
                 hovertemplate="%{y}: " + ("%{customdata:.0f}%" if OCULTAR else "R$ %{x:,.2f} (%{customdata:.0f}%)")
                               + "<extra></extra>",
                 customdata=pcts.values,
@@ -283,10 +284,12 @@ with aba_categorias:
             fig_rank.update_layout(
                 separators=",.", barcornerradius=4, bargap=0.35, showlegend=False,
                 # Altura cresce com o número de categorias; espaço à direita para o valor
-                height=60 + 44 * len(ranking), margin=dict(t=6, b=6, l=10, r=140),
+                height=60 + 44 * len(ranking), margin=dict(t=6, b=6, l=0, r=10),
             )
-            fig_rank.update_xaxes(visible=False, range=[0, ranking.max() * 1.02])
-            fig_rank.update_yaxes(autorange="reversed", showgrid=False, ticks="", ticksuffix="  ")
+            # A barra maior ocupa ~70% da largura: sobra espaço para o valor sem encostar na barra
+            fig_rank.update_xaxes(visible=False, range=[0, ranking.max() * 1.45])
+            # automargin: o nome da categoria ganha o espaço que precisar (não corta a primeira letra)
+            fig_rank.update_yaxes(autorange="reversed", showgrid=False, ticks="", ticksuffix="  ", automargin=True)
             st.plotly_chart(fig_rank, width="stretch", config={"displayModeBar": False})
 
     # Lançamentos de uma categoria, escolhida pelos botões

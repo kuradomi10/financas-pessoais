@@ -52,6 +52,8 @@ st.set_page_config(page_title="Finanças", page_icon=os.path.join(ASSETS, "icone
 # largura confortável em telas grandes e cartões compactos no celular (sem o minigráfico)
 st.html("""<style>
 [data-testid="stMainBlockContainer"] { padding-top: 4.5rem; padding-bottom: 3rem; max-width: 1180px; }
+/* Valor dos cartões diminui um pouco em telas médias, para "R$ 48.070,00" não virar "R$ 48.070,..." */
+[data-testid="stMetricValue"] { font-size: clamp(1.5rem, 2.3vw, 2.25rem); }
 @media (max-width: 640px) {
   [data-testid="stMainBlockContainer"] { padding-top: 4.25rem; }
   [data-testid="stMetricChart"] { display: none !important; }
