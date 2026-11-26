@@ -10,7 +10,7 @@ from comum import (
     COR_STATUS, MESES_EXTENSO, OCULTO, PERIODOS_DE_UM_MES, brl, calendario_html, carregar_lancamentos, cartao,
     cores, escuro, filtrar, legenda_periodo, modo_admin, nome_periodo, ocultar, rotulo_mes, titulo,
 )
-from db import Investimento, Orcamento, Session
+from db import Orcamento, Session
 from extrato import CATEGORIAS_DESPESA
 
 OCULTAR = ocultar()
@@ -20,7 +20,6 @@ COR_TIPO, COR_CATEGORIA = _cores["tipo"], _cores["categoria"]
 session = Session()
 df = carregar_lancamentos(session)
 limites = {o.categoria: o.limite for o in session.query(Orcamento).all() if o.limite and o.limite > 0}
-investido = [(i.valor_aplicado, i.valor_atual) for i in session.query(Investimento).all()]
 session.close()
 
 if df.empty:
@@ -281,24 +280,6 @@ with aba_resumo:
             st.html(cartao_valor("Despesas", "north_east", "despesa", despesas_total,
                                  variacao_pct(despesas_total, anterior["despesa"]) if comparar else None,
                                  descricao, subir_e_bom=False))
-
-        # Investimentos: quanto vale a carteira hoje e quanto rendeu (só se houver alguma aplicação)
-        if investido:
-            aplicado, atual = sum(a for a, _ in investido), sum(v for _, v in investido)
-            rendeu = atual - aplicado
-            with cartao():
-                c_inv, c_link = st.columns([3, 1], vertical_alignment="center")
-                cor_rend = VERDE_BOM if rendeu >= 0 else VERMELHO_RUIM
-                c_inv.html(
-                    '<div style="display:flex;align-items:center;gap:14px;font-family:inherit">'
-                    f'<div style="width:46px;height:46px;border-radius:50%;background:#1D9E7526;color:#1D9E75;'
-                    f'flex-shrink:0;display:flex;align-items:center;justify-content:center">'
-                    f'<span style="{ICONE};font-size:24px">savings</span></div>'
-                    f'<div><div style="font-size:.82em;color:{TEXTO_2}">Investimentos · vale hoje</div>'
-                    f'<div style="font-size:1.45em;font-weight:600;line-height:1.25">{brl(atual)}</div>'
-                    f'<div style="font-size:.78em;color:{cor_rend}">{"+ " if rendeu >= 0 else "− "}'
-                    f'{brl(abs(rendeu))} de rendimento</div></div></div>')
-                c_link.page_link("paginas/investimentos.py", label="Ver carteira", icon=":material/arrow_forward:")
 
         # Destaques do mês (frases tiradas dos dados) e calendário de gastos por dia
         c_dest, c_cal = st.columns([1.15, 1], gap="medium")

@@ -2,7 +2,7 @@ import glob
 import os
 import shutil
 import sqlite3
-from sqlalchemy import create_engine, Boolean, Column, Integer, String, Float, DateTime
+from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime
 from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import date, datetime
 
@@ -50,24 +50,6 @@ class RespostaImportada(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     chave = Column(String, unique=True, nullable=False)  # identifica a resposta (hora + descrição + valor)
     importado_em = Column(DateTime, default=datetime.now)
-
-# Suas aplicações (Tesouro, CDB, ações...). O "valor_atual" você atualiza olhando o app do banco/corretora.
-class Investimento(Base):
-    __tablename__ = 'investimentos'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    nome = Column(String, nullable=False)          # ex.: "CDB Banco X 2028"
-    tipo = Column(String, nullable=False)          # um de investimentos.TIPOS
-    instituicao = Column(String)                   # banco ou corretora (para a garantia do FGC)
-    indexador = Column(String)                     # "% do CDI", "IPCA +", "Prefixado"...
-    taxa = Column(Float)                           # ex.: 110 (% do CDI) ou 6.5 (IPCA + 6,5%)
-    data_aplicacao = Column(DateTime, nullable=False)
-    vencimento = Column(DateTime)                  # vazio = sem vencimento
-    liquidez_diaria = Column(Boolean, default=False)  # dá para sacar a qualquer dia?
-    valor_aplicado = Column(Float, nullable=False)
-    valor_atual = Column(Float, nullable=False)
-    atualizado_em = Column(DateTime, default=datetime.now)  # quando o valor_atual foi conferido
-
 
 # 2. Conexão com o SQLite
 # O arquivo fica na mesma pasta deste script, não importa de onde o app seja executado.
