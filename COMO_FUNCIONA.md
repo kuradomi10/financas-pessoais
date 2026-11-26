@@ -33,12 +33,15 @@ Aprimoramento/
 │   ├── painel.py             cartões, orçamento, gráficos, ranking
 │   ├── lancamentos.py        novo lançamento + tabela (editar/excluir)
 │   ├── historico.py          resumo por dia / mês / ano
+│   ├── investimentos.py      carteira (análise, pontos de atenção) e comparador de opções
 │   ├── importar.py           ler extrato do banco e revisar antes de salvar
 │   └── configuracoes.py      limites do orçamento, regras aprendidas, celular, formulário
 ├── comum.py              ← peças usadas por várias páginas: cores, R$, filtros, títulos
 ├── db.py                 ← o banco: tabelas, conexão e backup
 ├── extrato.py            ← o "cérebro": ler extratos, categorizar, aprender, achar duplicados, salvar
 ├── sincronizar.py        ← trazer os lançamentos do Formulário Google
+├── investimentos.py      ← contas dos investimentos: IR, simulação, comparação, análise da carteira
+├── mercado.py            ← baixa Selic, CDI e IPCA do Banco Central (dados públicos, nada é enviado)
 ├── acesso.py             ← quem pode entrar: computador, celular (senha), Wi-Fi de casa
 ├── definir_senha.py      ← script para criar/trocar a senha do celular
 ├── tests/                ← testes automáticos
