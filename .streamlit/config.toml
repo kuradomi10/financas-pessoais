@@ -27,3 +27,29 @@ showWidgetBorder = true
 # Fonte Inter (Google Fonts); se não carregar, usa a fonte padrão do sistema
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
 headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+
+# Tema claro: fundo levemente acinzentado (os cartões brancos se destacam) e menu verde-escuro
+[theme.light]
+backgroundColor = "#F3F5F4"
+secondaryBackgroundColor = "#E6ECE9"
+textColor = "#1F2A26"
+
+[theme.light.sidebar]
+backgroundColor = "#0F3D33"
+secondaryBackgroundColor = "#164C40"
+textColor = "#E1F5EE"
+primaryColor = "#5DCAA5"
+borderColor = "#24594C"
+
+# Tema escuro: quase preto esverdeado, mesmo verde de destaque
+[theme.dark]
+backgroundColor = "#0D1311"
+secondaryBackgroundColor = "#1A2421"
+textColor = "#E4EBE8"
+
+[theme.dark.sidebar]
+backgroundColor = "#0A2B24"
+secondaryBackgroundColor = "#123A31"
+textColor = "#D5EFE5"
+primaryColor = "#5DCAA5"
+borderColor = "#1C4A3F"

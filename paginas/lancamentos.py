@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from comum import (
-    DIAS_SEMANA, ICONE_CATEGORIA, brl, carregar_lancamentos, cores, filtrar, legenda_periodo, modo_admin,
+    DIAS_SEMANA, ICONE_CATEGORIA, brl, carregar_lancamentos, cartao, cores, filtrar, legenda_periodo, modo_admin,
     ocultar, titulo,
 )
 from db import Session, Transacao
@@ -237,7 +237,7 @@ for dia, grupo in visiveis.groupby(visiveis["Data"].dt.date, sort=False):
     )
     partes += [linha_html(r) for _, r in grupo.iterrows()]
 
-with st.container(border=True):
+with cartao():
     st.html("".join(partes))
 
 if len(ordenado) > len(visiveis):

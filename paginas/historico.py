@@ -4,7 +4,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from comum import MESES_EXTENSO, brl, carregar_lancamentos, ocultar, rotulo_mes, titulo
+from comum import MESES_EXTENSO, brl, calendario_html, carregar_lancamentos, cartao, ocultar, rotulo_mes, titulo
 from db import Session
 from extrato import tem_horario
 
@@ -68,7 +68,7 @@ def tabela(vista: pd.DataFrame, rotulos: list[str], coluna_periodo: str, titulo_
     # Período sem receita: não dá para calcular a %, mostra "—"
     t["guardou"] = [f"{v:.0f}%" if pd.notna(v) else "—" for v in t["guardou"]]
     colunas = [coluna_periodo, "entrou", "saiu", "sobrou"] + (["guardou"] if com_guardou else []) + ["acumulado"]
-    with st.container(border=True):
+    with cartao():
         st.markdown(f"**{titulo_tabela}**")
         st.dataframe(
             t[colunas], hide_index=True, width="stretch",
@@ -139,6 +139,13 @@ else:  # Por dia
         st.info(f"Nenhum lançamento em {MESES_EXTENSO[mes.month - 1]} de {mes.year}.", icon=":material/info:")
     else:
         cartoes(vista, "dia com movimento")
+        # Calendário: quanto mais escuro o dia, mais se gastou
+        with cartao():
+            st.markdown(f"**:material/calendar_month: Gastos por dia em {MESES_EXTENSO[mes.month - 1]}**")
+            gastos_mes = df[(df["Tipo"] == "despesa") & (df["Data"].dt.to_period("M") == mes)]
+            col_cal, _ = st.columns([1, 1])
+            col_cal.html(calendario_html(gastos_mes.groupby(gastos_mes["Data"].dt.day)["Valor"].sum().to_dict(),
+                                         mes.year, mes.month))
         rotulos = [f"{DIAS_SEMANA[pd.Timestamp(d).weekday()]}, {pd.Timestamp(d):%d/%m}" for d in vista.index]
         tabela(vista, rotulos, "Dia", f"Dia a dia em {rotulo_mes(mes)}", com_guardou=False)
         st.caption("Aparecem só os dias com algum lançamento. O acumulado conta desde o primeiro lançamento.")
@@ -146,7 +153,7 @@ else:  # Por dia
 
         # Movimentos de um dia, com o horário de cada um
         dias_do_mes = [pd.Timestamp(d) for d in vista.index[::-1]]  # mais recente primeiro
-        with st.container(border=True):
+        with cartao():
             st.markdown("**:material/schedule: Movimentos do dia**")
             dia = st.selectbox(
                 "Dia", dias_do_mes, label_visibility="collapsed",

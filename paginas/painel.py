@@ -1,14 +1,14 @@
 """Página inicial: resumo do período, orçamento do mês e gráficos."""
 import html
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from comum import (
-    COR_STATUS, MESES_EXTENSO, OCULTO, PERIODOS_DE_UM_MES, cores,
-    brl, carregar_lancamentos, filtrar, legenda_periodo, modo_admin, nome_periodo, ocultar, rotulo_mes, titulo,
+    COR_STATUS, MESES_EXTENSO, OCULTO, PERIODOS_DE_UM_MES, brl, calendario_html, carregar_lancamentos, cartao,
+    cores, escuro, filtrar, legenda_periodo, modo_admin, nome_periodo, ocultar, rotulo_mes, titulo,
 )
 from db import Orcamento, Session
 from extrato import CATEGORIAS_DESPESA
@@ -52,7 +52,8 @@ def totais_por_mes(base: pd.DataFrame, ate: pd.Period, n: int = 6) -> pd.DataFra
 def variacao_pct(atual: float, anterior: float) -> str | None:
     if anterior == 0:
         return None
-    return f"{(atual - anterior) / abs(anterior) * 100:+.0f}%"
+    pct = round((atual - anterior) / abs(anterior) * 100)
+    return "0%" if pct == 0 else f"{pct:+d}%"
 
 
 
@@ -81,6 +82,131 @@ def barra_orcamento(nome: str, gasto: float, limite: float, fracao_mes: float | 
         f'{ritmo}</div>'
         f'<div style="font-size:.82em;opacity:.8">{icone} {texto} · {pct:.0f}%</div></div>'
     )
+
+
+# ---------- CARTÕES DO RESUMO ----------
+ESCURO = escuro()
+VERDE_BOM = "#5DCAA5" if ESCURO else "#0F6E56"
+VERMELHO_RUIM = "#F09595" if ESCURO else "#A32D2D"
+TEXTO_2 = "rgba(228,235,232,.65)" if ESCURO else "rgba(31,42,38,.6)"
+ICONE = 'font-family:&quot;Material Symbols Rounded&quot;;line-height:1'
+
+
+def cartao_destaque(saldo: float, diferenca: float | None, comparacao: str | None) -> str:
+    """Cartão grande do topo: saudação, saldo em destaque, comparação e quanto do mês já passou."""
+    hora = datetime.now().hour
+    saudacao = "Bom dia" if 5 <= hora < 12 else "Boa tarde" if hora < 18 else "Boa noite"
+    um_mes = filtro["periodo"] in PERIODOS_DE_UM_MES
+    nome = MESES_EXTENSO[filtro["inicio"].month - 1].capitalize() if um_mes else filtro["periodo"]
+    situacao = "está positivo" if saldo >= 0 else "está no vermelho"
+    if filtro["periodo"] == "Mês passado":
+        situacao = "fechou positivo" if saldo >= 0 else "fechou no vermelho"
+    frase = f"{saudacao}! {nome} {situacao}" if not OCULTAR else f"{saudacao}!"
+
+    pilula = ""
+    if diferenca is not None:
+        seta = "trending_up" if diferenca >= 0 else "trending_down"
+        sinal = "+" if diferenca >= 0 else "−"
+        pilula = (f'<div style="background:rgba(255,255,255,.16);border-radius:999px;padding:5px 12px;'
+                  f'font-size:.8em;white-space:nowrap;display:flex;align-items:center;gap:5px">'
+                  f'<span style="{ICONE};font-size:16px">{seta}</span>{sinal}{brl(abs(diferenca))} {comparacao}</div>')
+
+    progresso = ""
+    if filtro["periodo"] == "Este mês":
+        hoje = date.today()
+        dias_mes = pd.Period(hoje, freq="M").days_in_month
+        pct = hoje.day / dias_mes * 100
+        faltam = dias_mes - hoje.day
+        progresso = (
+            '<div style="display:flex;justify-content:space-between;font-size:.78em;opacity:.8;margin-top:16px">'
+            f'<span>Mês {pct:.0f}% concluído</span>'
+            f'<span>{"último dia" if faltam == 0 else f"faltam {faltam} dia(s)"}</span></div>'
+            '<div style="height:6px;background:rgba(0,0,0,.22);border-radius:999px;margin-top:5px">'
+            f'<div style="width:{pct:.0f}%;height:6px;background:#9FE1CB;border-radius:999px"></div></div>'
+        )
+    return (
+        '<div style="background:linear-gradient(135deg,#0B5946 0%,#0F6E56 45%,#1D9E75 100%);color:#fff;'
+        'border-radius:18px;padding:20px 22px;box-shadow:0 6px 20px rgba(15,110,86,.25);font-family:inherit">'
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">'
+        f'<div><div style="font-size:.9em;opacity:.85">{html.escape(frase)}</div>'
+        f'<div style="font-size:.78em;opacity:.75;margin-top:12px">Saldo {"do mês" if um_mes else "do período"}</div>'
+        f'<div style="font-size:2.3em;font-weight:700;line-height:1.15;letter-spacing:-.5px">{brl(saldo)}</div></div>'
+        f'{pilula}</div>{progresso}</div>'
+    )
+
+
+def cartao_valor(rotulo: str, icone: str, tipo: str, valor: float, delta: str | None,
+                 comparacao: str | None, subir_e_bom: bool) -> str:
+    """Cartão com ícone num círculo colorido, o valor e a comparação com o mês anterior."""
+    cor = COR_TIPO[tipo]
+    linha_delta = ""
+    if delta:
+        bom = delta.startswith("+") == subir_e_bom
+        cor_delta = TEXTO_2 if delta == "0%" else VERDE_BOM if bom else VERMELHO_RUIM
+        linha_delta = (f'<div style="font-size:.78em;margin-top:2px;color:{cor_delta}">'
+                       f'{delta} <span style="color:{TEXTO_2}">{comparacao}</span></div>')
+    return (
+        '<div style="display:flex;align-items:center;gap:14px;font-family:inherit">'
+        f'<div style="width:46px;height:46px;border-radius:50%;background:{cor}26;color:{cor};flex-shrink:0;'
+        f'display:flex;align-items:center;justify-content:center"><span style="{ICONE};font-size:24px">{icone}</span></div>'
+        f'<div style="min-width:0"><div style="font-size:.82em;color:{TEXTO_2}">{rotulo}</div>'
+        f'<div style="font-size:1.45em;font-weight:600;line-height:1.25">{brl(valor)}</div>{linha_delta}</div></div>'
+    )
+
+
+def destaques(mes: pd.Period) -> list[tuple[str, str, str]]:
+    """Frases automáticas sobre o mês: (ícone, cor, texto). No máximo 4, as mais úteis primeiro."""
+    base = filtro["df_base"]
+    gastos = base[base["Tipo"] == "despesa"]
+    do_mes = gastos[gastos["Data"].dt.to_period("M") == mes]
+    mes_ant = gastos[gastos["Data"].dt.to_period("M") == mes - 1]
+    frases = []
+
+    # 1. Categorias que estouraram o limite
+    por_cat = do_mes.groupby("Categoria")["Valor"].sum()
+    for cat, limite in limites.items():
+        if por_cat.get(cat, 0) > limite:
+            frases.append(("warning", VERMELHO_RUIM, f"{cat} passou {brl(por_cat[cat] - limite)} do limite"))
+
+    # 2. Maior queda e maior alta por categoria, comparando com o mês anterior
+    ant_cat = mes_ant.groupby("Categoria")["Valor"].sum()
+    variacoes = {c: (por_cat.get(c, 0) - v) / v * 100 for c, v in ant_cat.items() if v >= 50}
+    if variacoes:
+        cat_queda = min(variacoes, key=variacoes.get)
+        if variacoes[cat_queda] <= -10:
+            frases.append(("check_circle", VERDE_BOM,
+                           f"{cat_queda}: {abs(variacoes[cat_queda]):.0f}% menor que em {MESES_EXTENSO[(mes - 1).month - 1]}"))
+        cat_alta = max(variacoes, key=variacoes.get)
+        if variacoes[cat_alta] >= 20 and cat_alta not in limites:
+            frases.append(("trending_up", VERMELHO_RUIM,
+                           f"{cat_alta}: {variacoes[cat_alta]:.0f}% maior que em {MESES_EXTENSO[(mes - 1).month - 1]}"))
+
+    # 3. Previsão: no mês atual, quanto as despesas somam no fim do mês se o ritmo continuar
+    hoje = date.today()
+    if mes == pd.Period(hoje, freq="M") and hoje.day >= 5 and not do_mes.empty:
+        previsto = do_mes["Valor"].sum() / hoje.day * mes.days_in_month
+        frases.append(("query_stats", COR_TIPO["receita"], f"No ritmo atual, o mês fecha com ~{brl(previsto)} em despesas"))
+
+    # 4. Maior gasto do mês
+    if not do_mes.empty:
+        maior = do_mes.loc[do_mes["Valor"].idxmax()]
+        frases.append(("receipt_long", TEXTO_2, f"Maior gasto: {maior['Descrição']}, {brl(maior['Valor'])}"))
+    return frases[:4]
+
+
+def destaques_html(mes: pd.Period) -> str:
+    frases = destaques(mes)
+    if not frases:
+        return f'<div style="font-size:.88em;color:{TEXTO_2}">Ainda não há o suficiente para comparar este mês.</div>'
+    linhas = []
+    for i, (icone, cor, texto) in enumerate(frases):
+        borda = "border-bottom:1px solid rgba(128,128,128,.15);" if i < len(frases) - 1 else ""
+        linhas.append(
+            f'<div style="display:flex;gap:10px;align-items:center;padding:8px 0;{borda}font-size:.9em">'
+            f'<span style="{ICONE};font-size:20px;color:{cor}">{icone}</span>'
+            f'<span>{html.escape(texto)}</span></div>'
+        )
+    return '<div style="font-family:inherit">' + "".join(linhas) + "</div>"
 
 
 # Receitas e despesas: por mês, por ano ou desde o início (barras deitadas)
@@ -140,25 +266,36 @@ with aba_resumo:
         anterior = historico.iloc[-2] if comparar else None
         descricao = f"vs. {MESES_EXTENSO[(mes_ref - 1).month - 1]}" if comparar else None
 
-        def cartao(coluna, rotulo, icone, valor, serie, delta=None, cor_delta="normal"):
-            coluna.metric(
-                rotulo, brl(valor), delta=delta if comparar else None, delta_color=cor_delta,
-                delta_description=descricao if comparar and delta else None,
-                icon=icone, border=True, chart_data=list(serie), chart_type="area",
-            )
+        diferenca = saldo - anterior["saldo"] if comparar else None
+        st.html(cartao_destaque(saldo, diferenca, descricao))
 
-        c1, c2, c3 = st.columns(3)
-        cartao(c1, "Receitas", ":material/south_west:", receitas, historico["receita"],
-               variacao_pct(receitas, anterior["receita"]) if comparar else None)
-        # Despesas subindo é ruim: seta para cima fica vermelha
-        cartao(c2, "Despesas", ":material/north_east:", despesas_total, historico["despesa"],
-               variacao_pct(despesas_total, anterior["despesa"]) if comparar else None, cor_delta="inverse")
-        diferenca = saldo - anterior["saldo"] if comparar else 0
-        cartao(c3, "Saldo", ":material/account_balance_wallet:", saldo, historico["saldo"],
-               (("+" if diferenca >= 0 else "-") + brl(abs(diferenca))) if comparar else None)
+        # Receitas e despesas: ícone num círculo colorido e a comparação com o mês anterior
+        c1, c2 = st.columns(2)
+        with c1, cartao():
+            st.html(cartao_valor("Receitas", "south_west", "receita", receitas,
+                                 variacao_pct(receitas, anterior["receita"]) if comparar else None,
+                                 descricao, subir_e_bom=True))
+        with c2, cartao():
+            # Despesas subindo é ruim: fica vermelho
+            st.html(cartao_valor("Despesas", "north_east", "despesa", despesas_total,
+                                 variacao_pct(despesas_total, anterior["despesa"]) if comparar else None,
+                                 descricao, subir_e_bom=False))
+
+        # Destaques do mês (frases tiradas dos dados) e calendário de gastos por dia
+        c_dest, c_cal = st.columns([1.15, 1], gap="medium")
+        with c_dest, cartao():
+            st.markdown("**:material/lightbulb: Destaques**")
+            st.html(destaques_html(mes_ref))
+        with c_cal, cartao():
+            st.markdown(f"**:material/calendar_month: Gastos por dia · {rotulo_mes(mes_ref)}**")
+            gastos_mes = filtro["df_base"]
+            gastos_mes = gastos_mes[(gastos_mes["Tipo"] == "despesa")
+                                    & (gastos_mes["Data"].dt.to_period("M") == mes_ref)]
+            st.html(calendario_html(gastos_mes.groupby(gastos_mes["Data"].dt.day)["Valor"].sum().to_dict(),
+                                    mes_ref.year, mes_ref.month))
 
     # Orçamento: sempre de um mês inteiro (o mês do período escolhido, ou o atual)
-    with st.container(border=True):
+    with cartao():
         mes_atual = pd.Period(date.today(), freq="M")
         cab_esq, cab_dir = st.columns([3, 2], vertical_alignment="center")
         cab_esq.markdown("**:material/target: Orçamento do mês**")
@@ -203,7 +340,7 @@ with aba_resumo:
 
     if not df_filtrado.empty:
         # Pizza: quanto do dinheiro do período foi receita e quanto foi despesa
-        with st.container(border=True):
+        with cartao():
             st.markdown("**Receitas vs Despesas**")
             por_tipo = df_filtrado.groupby("Tipo")["Valor"].sum().reindex(["receita", "despesa"], fill_value=0)
             fig_pizza = go.Figure(go.Pie(
@@ -237,7 +374,7 @@ despesas = df_filtrado[df_filtrado["Tipo"] == "despesa"]
 # ===== CATEGORIAS: para onde foi o dinheiro, ranking e lançamentos de cada categoria =====
 with aba_categorias:
     # Para onde foi o dinheiro: despesas por categoria
-    with st.container(border=True):
+    with cartao():
         st.markdown("**Para onde foi o dinheiro**")
         if despesas.empty:
             st.caption("Sem despesas no período.")
@@ -266,7 +403,7 @@ with aba_categorias:
 
     # Ranking: categorias da que mais gastou para a que menos, no período escolhido
     if not despesas.empty:
-        with st.container(border=True):
+        with cartao():
             st.markdown("**Despesas por categoria**")
             ranking = despesas.groupby("Categoria")["Valor"].sum().sort_values(ascending=False)
             pcts = ranking / ranking.sum() * 100
@@ -299,7 +436,7 @@ with aba_categorias:
         if st.session_state.get("categoria_detalhe") not in ordem_det:
             st.session_state.pop("categoria_detalhe", None)
 
-        with st.container(border=True):
+        with cartao():
             st.markdown("**:material/receipt_long: Ver lançamentos de uma categoria**")
             cat_escolhida = st.pills("Categoria", ordem_det, key="categoria_detalhe", label_visibility="collapsed")
             if not cat_escolhida:
@@ -321,7 +458,7 @@ mensal = totais(df_filtrado, df_filtrado["MesInicio"]).reindex(index=meses, fill
 base_total = filtro["df_base"]  # todos os lançamentos (respeita tipo, categorias e busca; ignora o período)
 
 with aba_evolucao:
-    with st.container(border=True):
+    with cartao():
         cab_esq, cab_dir = st.columns([2, 3], vertical_alignment="center")
         cab_esq.markdown("**Receitas e despesas**")
         st.session_state.setdefault("visao_evolucao", "Por mês")

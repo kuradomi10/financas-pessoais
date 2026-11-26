@@ -54,6 +54,62 @@ def titulo(texto: str, legenda: str | None = None):
     if legenda:
         area.caption(legenda)
 
+def escuro() -> bool:
+    """True quando quem está vendo usa o tema escuro."""
+    return st.context.theme.type == "dark"
+
+
+def cartao():
+    """Caixa com fundo de cartão e sombra suave (no lugar de st.container(border=True)).
+
+    Cada cartão ganha uma chave "cartao_N"; o CSS do dashboard.py estiliza tudo que começa com
+    "st-key-cartao". O contador zera a cada execução (dashboard.py), então as chaves não se repetem.
+    """
+    n = st.session_state.get("_n_cartoes", 0) + 1
+    st.session_state["_n_cartoes"] = n
+    return st.container(border=True, key=f"cartao_{n}")
+
+
+def calendario_html(gastos_por_dia: dict, ano: int, mes: int) -> str:
+    """Calendário do mês: quanto mais escuro o dia, mais se gastou nele.
+
+    gastos_por_dia: {dia (int): total gasto}. Dias futuros ficam apagados.
+    Com "Ocultar valores" ligado, as cores continuam, mas o valor não aparece ao passar o mouse.
+    """
+    import calendar
+    hoje = date.today()
+    maior = max(gastos_por_dia.values(), default=0)
+    # Verde do sistema em 4 intensidades (transparência funciona no tema claro e no escuro)
+    niveis = ["rgba(29,158,117,.16)", "rgba(29,158,117,.38)", "rgba(29,158,117,.65)", "rgba(15,110,86,1)"]
+    celulas = [f'<div style="opacity:.55;font-size:.75em;padding-bottom:2px">{d}</div>'
+               for d in ("S", "T", "Q", "Q", "S", "S", "D")]
+    primeiro_dia_semana, dias_no_mes = calendar.monthrange(ano, mes)
+    celulas += ["<div></div>"] * primeiro_dia_semana
+    for dia in range(1, dias_no_mes + 1):
+        valor = gastos_por_dia.get(dia, 0)
+        futuro = date(ano, mes, dia) > hoje
+        if futuro:
+            fundo, cor_texto, extra = "transparent", "inherit", "opacity:.35;"
+        elif valor <= 0:
+            fundo, cor_texto, extra = "rgba(128,128,128,.10)", "inherit", ""
+        else:
+            nivel = min(3, int(valor / maior * 4 - 1e-9)) if maior else 0
+            fundo, cor_texto, extra = niveis[nivel], "#fff" if nivel == 3 else "inherit", ""
+        dica = "" if ocultar() or futuro else f' title="{dia:02d}/{mes:02d}: {brl(valor)}"'
+        celulas.append(
+            f'<div{dica} style="background:{fundo};color:{cor_texto};{extra}border-radius:6px;'
+            f'padding:5px 0;font-size:.82em">{dia}</div>'
+        )
+    legenda = "".join(f'<span style="width:11px;height:11px;border-radius:3px;background:{c}"></span>'
+                      for c in niveis)
+    return (
+        '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">'
+        + "".join(celulas) + "</div>"
+        '<div style="display:flex;align-items:center;gap:4px;margin-top:10px;font-size:.75em;opacity:.7">'
+        f"menos {legenda} mais</div>"
+    )
+
+
 OCULTO = "R$ ••••"
 
 # Estados que precisam sobreviver à troca de página

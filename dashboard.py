@@ -49,7 +49,21 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(comum.__file__)), "assets"
 st.set_page_config(page_title="Finanças", page_icon=os.path.join(ASSETS, "icone.svg"), layout="wide")
 
 # Acabamento: menos espaço vazio no topo (sem ficar atrás da barra de 60 px do Streamlit),
-# largura confortável em telas grandes e cartões compactos no celular (sem o minigráfico)
+# largura confortável em telas grandes e cartões compactos no celular (sem o minigráfico).
+# Cartões (comum.cartao e st.metric): fundo próprio, cantos mais redondos e sombra suave.
+st.session_state["_n_cartoes"] = 0  # numeração dos cartões desta execução (veja comum.cartao)
+if comum.escuro():
+    _fundo_cartao, _borda_cartao, _sombra = "#18211E", "rgba(255,255,255,.06)", "0 1px 2px rgba(0,0,0,.4)"
+else:
+    _fundo_cartao, _borda_cartao, _sombra = "#FFFFFF", "rgba(15,61,51,.08)", \
+        "0 1px 2px rgba(15,61,51,.06), 0 4px 14px rgba(15,61,51,.06)"
+st.html(f"""<style>
+[class*="st-key-cartao"], [data-testid="stMetric"] {{
+  background: {_fundo_cartao}; border: 1px solid {_borda_cartao} !important;
+  border-radius: 16px !important; box-shadow: {_sombra};
+}}
+[class*="st-key-cartao"] {{ padding: 1.1rem 1.2rem !important; }}
+</style>""")
 st.html("""<style>
 [data-testid="stMainBlockContainer"] { padding-top: 4.5rem; padding-bottom: 3rem; max-width: 1180px; }
 /* Valor dos cartões diminui um pouco em telas médias, para "R$ 48.070,00" não virar "R$ 48.070,..." */
