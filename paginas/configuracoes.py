@@ -163,8 +163,7 @@ with aba_form:
     # --- FORMULÁRIO DO CELULAR (lançar com o computador desligado) ---
     st.subheader(":material/edit_note: Lançar com o computador desligado", anchor=False)
     st.caption("Um Formulário Google no celular guarda os gastos numa planilha. Quando o computador liga, "
-               "o painel traz os novos lançamentos sozinho (no máximo a cada 5 minutos). "
-               "Passo a passo no arquivo COMO_LANCAR_COM_O_PC_DESLIGADO.md.")
+               "o painel traz os novos lançamentos sozinho (no máximo a cada 5 minutos).")
 
     link_atual = sincronizar.link_csv()
     if link_atual:
