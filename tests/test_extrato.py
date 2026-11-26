@@ -140,3 +140,20 @@ def test_backup_uma_vez_por_dia():
     primeiro = db.fazer_backup()
     assert primeiro and os.path.exists(primeiro)
     assert db.fazer_backup() is None  # no mesmo dia não copia de novo
+
+
+def test_backup_vai_para_a_nuvem(tmp_path, monkeypatch):
+    nuvem = tmp_path / "nuvem"
+    monkeypatch.setattr(db, "PASTA_NUVEM", str(nuvem))
+    salvar_transacoes([dict(data="2026-10-01", descricao="X", categoria="Outros", valor=1, tipo="despesa")])
+    db.fazer_backup()
+    copia = db.copiar_para_nuvem()
+    assert copia and os.path.exists(copia)
+    assert os.path.basename(copia) == f"financeiro_{date.today():%Y-%m-%d}.db"
+    assert db.copiar_para_nuvem() is None  # já está lá
+    assert db.situacao_backup()["qtd_nuvem"] == 1
+
+
+def test_sem_nuvem_nos_testes():
+    # Com DB_PATH (banco de teste), nada vai para o OneDrive de verdade
+    assert db.PASTA_NUVEM is None

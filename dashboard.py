@@ -41,7 +41,7 @@ import acesso
 import comum
 import sincronizar
 from acesso import sair, verificar_acesso
-from db import fazer_backup
+from db import copiar_para_nuvem, fazer_backup
 
 # Caminhos a partir da pasta do projeto (funciona mesmo rodando de outra pasta)
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(comum.__file__)), "assets")
@@ -86,6 +86,11 @@ try:
     fazer_backup()
 except OSError as erro:
     st.toast(f"Não foi possível fazer o backup de hoje: {erro}", icon="⚠️")
+# ...e uma cópia dele na pasta do OneDrive (veja db.copiar_para_nuvem)
+try:
+    copiar_para_nuvem()
+except OSError as erro:
+    st.toast(f"Não foi possível copiar o backup para o OneDrive: {erro}", icon="⚠️")
 
 # No celular os valores começam ocultos; no computador, visíveis
 st.session_state.setdefault("ocultar_valores", not MODO_ADMIN)

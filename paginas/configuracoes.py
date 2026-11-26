@@ -1,21 +1,23 @@
 """Limites do orçamento e regras aprendidas (só no computador)."""
+import os
 from datetime import date
 
 import pandas as pd
 import streamlit as st
 
 import acesso
+import db
 import sincronizar
-from comum import carregar_lancamentos, ocultar, titulo
+from comum import carregar_lancamentos, cartao, ocultar, titulo
 from db import Orcamento, RegraCategoria, Session
 from extrato import CATEGORIAS, CATEGORIAS_DESPESA
 
 session = Session()
 titulo("Orçamento e regras")
 # Cada assunto numa aba (a aba escolhida fica guardada, mesmo depois de salvar algo)
-aba_orc, aba_regras, aba_celular, aba_form = st.tabs(
+aba_orc, aba_regras, aba_celular, aba_form, aba_backup = st.tabs(
     [":material/target: Orçamento", ":material/psychology: Regras", ":material/smartphone: Celular",
-     ":material/edit_note: Formulário"],
+     ":material/edit_note: Formulário", ":material/backup: Backup"],
     key="config_aba",
 )
 
@@ -207,5 +209,46 @@ with aba_form:
                     st.session_state["extrato_msg"] = (f"Formulário configurado. {teste['novos']} lançamento(s) "
                                                        "trazido(s) da planilha.")
                     st.rerun()
+
+with aba_backup:
+    # --- CÓPIAS DE SEGURANÇA (no computador e no OneDrive) ---
+    st.subheader(":material/backup: Cópias de segurança", anchor=False)
+    st.caption("Todo dia, na primeira vez que o painel abre, o banco é copiado para a pasta \"backups\" do projeto "
+               "e para o OneDrive. Ficam guardadas as cópias dos últimos 30 dias em cada lugar.")
+
+    def _quando(arquivo: str | None) -> str:
+        if not arquivo:
+            return "nenhuma cópia ainda"
+        dia = date.fromisoformat(os.path.basename(arquivo)[len("financeiro_"):-len(".db")])
+        return "hoje" if dia == date.today() else f"{dia:%d/%m/%Y}"
+
+    situacao = db.situacao_backup()
+    col_pc, col_nuvem = st.columns(2)
+    with col_pc, cartao():
+        st.markdown("**:material/computer: Neste computador**")
+        st.markdown(f"Última cópia: **{_quando(situacao['ultimo_local'])}** · {situacao['qtd_local']} guardada(s)")
+        if st.button("Abrir pasta", icon=":material/folder_open:", key="abrir_backup_local",
+                     disabled=not os.path.isdir(situacao["pasta_local"])):
+            os.startfile(situacao["pasta_local"])
+    with col_nuvem, cartao():
+        st.markdown("**:material/cloud_done: No OneDrive**")
+        if situacao["pasta_nuvem"]:
+            st.markdown(f"Última cópia: **{_quando(situacao['ultimo_nuvem'])}** · "
+                        f"{situacao['qtd_nuvem']} guardada(s)")
+            if st.button("Abrir pasta", icon=":material/folder_open:", key="abrir_backup_nuvem",
+                         disabled=not os.path.isdir(situacao["pasta_nuvem"])):
+                os.startfile(situacao["pasta_nuvem"])
+        else:
+            st.markdown("Desligado: o OneDrive não foi encontrado neste computador.")
+
+    with st.expander("Como recuperar os dados de uma cópia", icon=":material/settings_backup_restore:"):
+        st.markdown(
+            "1. Feche o painel (feche a janela preta ou aperte **Ctrl + C** no terminal).\n"
+            "2. Abra a pasta das cópias e escolha a do dia que você quer (o nome tem a data: "
+            "`financeiro_AAAA-MM-DD.db`).\n"
+            "3. Copie esse arquivo para a pasta do projeto e renomeie para **financeiro.db**, substituindo o atual.\n"
+            "4. Abra o painel de novo.\n\n"
+            "Em um computador novo: instale o projeto, entre no OneDrive com a mesma conta e faça o passo 3 "
+            "com a cópia mais recente da pasta **Backup Finanças**.")
 
 session.close()

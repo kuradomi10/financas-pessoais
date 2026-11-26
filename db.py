@@ -1,5 +1,6 @@
 import glob
 import os
+import shutil
 import sqlite3
 from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -89,7 +90,61 @@ def fazer_backup(manter: int = 30) -> str | None:
         copia.close()
         origem.close()
 
-    antigos = sorted(glob.glob(os.path.join(pasta, "financeiro_*.db")))[:-manter]
-    for arquivo in antigos:
-        os.remove(arquivo)
+    _apagar_antigos(pasta, manter)
     return destino
+
+
+def _apagar_antigos(pasta: str, manter: int):
+    for arquivo in sorted(glob.glob(os.path.join(pasta, "financeiro_*.db")))[:-manter]:
+        os.remove(arquivo)
+
+
+# 4. Cópia na nuvem: o backup do dia também vai para uma pasta do OneDrive, que o próprio OneDrive
+# envia para a internet. Assim os dados sobrevivem mesmo se o computador quebrar ou for trocado.
+# Só vale para o banco de verdade: com DB_PATH (testes, servidor de teste) fica desligada,
+# a não ser que BACKUP_NUVEM diga a pasta. BACKUP_NUVEM vazio desliga de vez.
+def _pasta_nuvem() -> str | None:
+    if "BACKUP_NUVEM" in os.environ:
+        return os.environ["BACKUP_NUVEM"] or None
+    onedrive = os.getenv("OneDrive")
+    if os.getenv("DB_PATH") or not onedrive or not os.path.isdir(onedrive):
+        return None
+    return os.path.join(onedrive, "Backup Finanças")
+
+
+PASTA_NUVEM = _pasta_nuvem()
+
+
+def _backups(pasta: str | None) -> list[str]:
+    if not pasta or not os.path.isdir(pasta):
+        return []
+    return sorted(glob.glob(os.path.join(pasta, "financeiro_*.db")))
+
+
+def copiar_para_nuvem(manter: int = 30) -> str | None:
+    """Manda o backup mais recente para a pasta da nuvem, se ele ainda não estiver lá.
+
+    Devolve o caminho da cópia criada, ou None se não precisou (ou se não há nuvem configurada).
+    """
+    locais = _backups(os.path.join(os.path.dirname(CAMINHO_BANCO), "backups"))
+    if not PASTA_NUVEM or not locais:
+        return None
+    destino = os.path.join(PASTA_NUVEM, os.path.basename(locais[-1]))
+    if os.path.exists(destino):
+        return None
+    os.makedirs(PASTA_NUVEM, exist_ok=True)
+    shutil.copy2(locais[-1], destino)
+    _apagar_antigos(PASTA_NUVEM, manter)
+    return destino
+
+
+def situacao_backup() -> dict:
+    """Onde estão as cópias e qual é a mais recente de cada lugar (para mostrar na tela)."""
+    pasta_local = os.path.join(os.path.dirname(CAMINHO_BANCO), "backups")
+    locais, nuvem = _backups(pasta_local), _backups(PASTA_NUVEM)
+    return {
+        "pasta_local": pasta_local, "qtd_local": len(locais),
+        "ultimo_local": locais[-1] if locais else None,
+        "pasta_nuvem": PASTA_NUVEM, "qtd_nuvem": len(nuvem),
+        "ultimo_nuvem": nuvem[-1] if nuvem else None,
+    }

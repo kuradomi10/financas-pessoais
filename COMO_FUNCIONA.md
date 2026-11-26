@@ -144,7 +144,10 @@ session.close()
 
 **Backup** (`fazer_backup`): na primeira abertura de cada dia, copia o banco para
 `backups/financeiro_AAAA-MM-DD.db` usando a API de backup do próprio SQLite (segura mesmo com o painel
-aberto) e apaga as cópias com mais de 30 dias.
+aberto) e apaga as cópias com mais de 30 dias. Depois, `copiar_para_nuvem` copia a mais recente para
+`OneDrive\Backup Finanças` (o OneDrive a envia para a internet), também guardando 30 dias. Com `DB_PATH`
+definido (testes) a cópia na nuvem fica desligada; a variável `BACKUP_NUVEM` escolhe outra pasta (vazia = desliga).
+A situação das cópias aparece em **Orçamento e regras › Backup**.
 
 ---
 
