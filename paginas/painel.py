@@ -11,7 +11,8 @@ from comum import (
     cores, escuro, filtrar, legenda_periodo, modo_admin, nome_periodo, ocultar, rotulo_mes, titulo,
 )
 from contas import contas_do_mes
-from db import ContaFixa, ContaPaga, Orcamento, Session
+from metas import progresso
+from db import ContaFixa, ContaPaga, DepositoMeta, Meta, Orcamento, Session
 from extrato import CATEGORIAS_DESPESA
 
 OCULTAR = ocultar()
@@ -26,6 +27,15 @@ contas_fixas = [dict(id=c.id, descricao=c.descricao, categoria=c.categoria, valo
                      dia_vencimento=c.dia_vencimento, ativa=bool(c.ativa)) for c in session.query(ContaFixa).all()]
 contas_marcadas = {p.conta_id: p.transacao_id
                    for p in session.query(ContaPaga).filter(ContaPaga.mes == f"{date.today():%Y-%m}").all()}
+# Metas e o progresso de cada uma (para o cartão de metas)
+_depositos: dict[int, list] = {}
+for _d in session.query(DepositoMeta).all():
+    _depositos.setdefault(_d.meta_id, []).append((_d.data.date(), _d.valor))
+metas_painel = [
+    (m.nome, m.valor_alvo, progresso(dict(valor_alvo=m.valor_alvo, prazo=m.prazo.date() if m.prazo else None,
+                                          criada_em=m.criada_em.date()), _depositos.get(m.id, []), date.today()))
+    for m in session.query(Meta).order_by(Meta.criada_em).all()
+]
 session.close()
 
 if df.empty:
@@ -306,6 +316,25 @@ with aba_resumo:
             st.html(cartao_valor("Despesas", "north_east", "despesa", despesas_total,
                                  variacao_pct(despesas_total, anterior["despesa"]) if comparar else None,
                                  descricao, subir_e_bom=False))
+
+        # Metas: as 3 primeiras, com a barra de progresso (detalhes na página Metas)
+        if metas_painel:
+            with cartao():
+                c_tit, c_link = st.columns([3, 1], vertical_alignment="center")
+                c_tit.markdown("**:material/flag: Metas**")
+                c_link.page_link("paginas/metas.py", label="Ver metas", icon=":material/arrow_forward:")
+                linhas_metas = []
+                for nome_meta, alvo, p in metas_painel[:3]:
+                    cor = VERDE_BOM if p["situacao"] in ("concluida", "no_ritmo", "sem_prazo") else "#BA7517"
+                    linhas_metas.append(
+                        '<div style="margin:4px 0 12px;font-family:inherit">'
+                        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.9em">'
+                        f'<span>{html.escape(nome_meta)}</span><span style="color:{TEXTO_2}">'
+                        f'{brl(p["guardado"])} de {brl(alvo)} · {p["pct"]:.0f}%</span></div>'
+                        '<div style="height:8px;border-radius:999px;background:rgba(128,128,128,.18);margin-top:6px">'
+                        f'<div style="width:{min(100.0, max(0.0, p["pct"])):.1f}%;height:8px;border-radius:999px;'
+                        f'background:{cor}"></div></div></div>')
+                st.html("".join(linhas_metas))
 
         # Destaques do mês (frases tiradas dos dados) e calendário de gastos por dia
         c_dest, c_cal = st.columns([1.15, 1], gap="medium")

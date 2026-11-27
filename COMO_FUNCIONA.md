@@ -33,6 +33,7 @@ Aprimoramento/
 │   ├── painel.py             cartões, orçamento, gráficos, ranking
 │   ├── lancamentos.py        novo lançamento + tabela (editar/excluir)
 │   ├── contas_fixas.py       contas do mês, "Paguei", sugestões automáticas
+│   ├── metas.py              metas, "Guardar dinheiro", se as metas cabem no que sobra
 │   ├── historico.py          resumo por dia / mês / ano
 │   ├── importar.py           ler extrato do banco e revisar antes de salvar
 │   └── configuracoes.py      limites do orçamento, regras aprendidas, celular, formulário
@@ -40,6 +41,7 @@ Aprimoramento/
 ├── db.py                 ← o banco: tabelas, conexão e backup
 ├── extrato.py            ← o "cérebro": ler extratos, categorizar, aprender, achar duplicados, salvar
 ├── contas.py             ← regras das contas fixas: vencimento, situação, achar pagamento, detectar
+├── metas.py              ← regras das metas: progresso, ritmo, previsão, se cabe no orçamento
 ├── sincronizar.py        ← trazer os lançamentos do Formulário Google
 ├── acesso.py             ← quem pode entrar: computador, celular (senha), Wi-Fi de casa
 ├── definir_senha.py      ← script para criar/trocar a senha do celular
@@ -132,11 +134,17 @@ class Transacao(Base):
 | `respostas_importadas` (`RespostaImportada`) | Quais respostas do formulário já viraram lançamento |
 | `contas_fixas` (`ContaFixa`) | O que se repete todo mês: descrição, valor esperado, dia do vencimento |
 | `contas_pagas` (`ContaPaga`) | "a conta X do mês AAAA-MM foi paga pelo lançamento Z" (liga as duas tabelas) |
+| `metas` (`Meta`) | Nome, valor a juntar e prazo (opcional) |
+| `depositos_meta` (`DepositoMeta`) | Cada vez que você guardou (+) ou tirou (−) dinheiro de uma meta |
 
 **Relacionamento entre tabelas:** `contas_pagas` tem duas *chaves estrangeiras* (`ForeignKey`): `conta_id`
 aponta para `contas_fixas.id` e `transacao_id` aponta para `financeiro.id`. É assim que um banco relacional
 liga uma coisa a outra sem repetir dados. A `UniqueConstraint('conta_id', 'mes')` garante que cada conta
 só pode ser marcada como paga uma vez por mês (o banco recusa uma segunda).
+
+**Relação 1 para N:** uma meta tem vários depósitos. O total guardado **não é salvo** na meta: é sempre
+calculado somando os depósitos. Guardar um número que dá para calcular é pedir para ele ficar
+desatualizado (ex.: apagar um depósito e esquecer de atualizar o total).
 
 Como usar no código:
 
@@ -256,6 +264,21 @@ contas_fixas + contas_pagas + lançamentos
   aparece em pelo menos 3 dos últimos 6 meses, no máximo ~1 vez por mês (Uber e mercado ficam de fora)
   e com valor variando até 35%.
 - **Painel:** os Destaques avisam contas atrasadas ou vencendo nos próximos 5 dias.
+
+### 5.9 Metas (`paginas/metas.py` + `metas.py`)
+`progresso(meta, depositos, hoje)` calcula tudo a partir dos depósitos:
+
+| Número | Conta |
+|---|---|
+| Guardado | soma dos depósitos (retiradas são negativas) |
+| Por mês para chegar no prazo | o que falta ÷ meses até o prazo |
+| Ritmo | o que foi guardado nos últimos 90 dias, convertido em "por mês" (janela mínima de 30 dias, para um depósito de ontem não virar um ritmo enorme) |
+| Previsão | hoje + o que falta ÷ ritmo |
+| Situação | concluída / no ritmo (a previsão chega antes do prazo) / fora do ritmo / prazo passou / sem prazo |
+
+`sobra_mensal_media()` calcula quanto sobra por mês (receitas − despesas) nos últimos 3 meses completos, e
+`cabe_no_orcamento()` compara isso com a soma do que as metas pedem por mês. O dinheiro das metas fica
+**separado** dos lançamentos: guardar numa meta não é um gasto.
 
 ---
 

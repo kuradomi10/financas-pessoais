@@ -11,7 +11,7 @@ os.environ["DB_PATH"] = os.path.join(_PASTA_TEMP, "teste.db")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from db import (  # noqa: E402
-    ContaFixa, ContaPaga, Orcamento, RegraCategoria, RespostaImportada, Session, Transacao,
+    ContaFixa, ContaPaga, DepositoMeta, Meta, Orcamento, RegraCategoria, RespostaImportada, Session, Transacao,
 )
 
 
@@ -19,7 +19,7 @@ from db import (  # noqa: E402
 def banco_limpo():
     """Cada teste começa com o banco de teste vazio."""
     session = Session()
-    for tabela in (ContaPaga, ContaFixa, Transacao, RegraCategoria, Orcamento, RespostaImportada):
+    for tabela in (DepositoMeta, Meta, ContaPaga, ContaFixa, Transacao, RegraCategoria, Orcamento, RespostaImportada):
         session.query(tabela).delete()
     session.commit()
     session.close()

@@ -78,6 +78,29 @@ class ContaPaga(Base):
     pago_em = Column(DateTime, default=datetime.now)
 
 
+# Metas: juntar um valor até uma data (reserva de emergência, viagem, celular novo...)
+class Meta(Base):
+    __tablename__ = 'metas'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    nome = Column(String, nullable=False)
+    valor_alvo = Column(Float, nullable=False)
+    prazo = Column(DateTime)                       # vazio = sem data para terminar
+    criada_em = Column(DateTime, default=datetime.now)
+
+
+# Cada vez que você guarda (ou tira) dinheiro de uma meta. Uma meta tem VÁRIOS depósitos (relação 1 para N).
+# O total guardado não fica salvo na meta: é sempre a soma dos depósitos (assim nunca fica desatualizado).
+class DepositoMeta(Base):
+    __tablename__ = 'depositos_meta'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    meta_id = Column(Integer, ForeignKey('metas.id', ondelete='CASCADE'), nullable=False)
+    data = Column(DateTime, nullable=False, default=datetime.now)
+    valor = Column(Float, nullable=False)          # positivo = guardou; negativo = tirou
+    criado_em = Column(DateTime, default=datetime.now)
+
+
 # 2. Conexão com o SQLite
 # O arquivo fica na mesma pasta deste script, não importa de onde o app seja executado.
 PASTA_PROJETO = os.path.dirname(os.path.abspath(__file__))

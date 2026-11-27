@@ -17,7 +17,7 @@ import streamlit as st
 # novas procuram coisas que a versão antiga não tem e dá erro. Aqui o painel percebe isso e pede
 # para reiniciar, em vez de mostrar um erro confuso.
 _PASTA = os.path.dirname(os.path.abspath(__file__))
-_MODULOS = ["acesso.py", "comum.py", "contas.py", "db.py", "extrato.py", "sincronizar.py"]
+_MODULOS = ["acesso.py", "comum.py", "contas.py", "db.py", "extrato.py", "metas.py", "sincronizar.py"]
 
 
 @st.cache_resource
@@ -121,6 +121,7 @@ paginas = [
     st.Page("paginas/painel.py", title="Painel", icon=":material/dashboard:", default=True),
     st.Page("paginas/lancamentos.py", title="Lançamentos", icon=":material/receipt_long:"),
     st.Page("paginas/contas_fixas.py", title="Contas fixas", icon=":material/event_repeat:"),
+    st.Page("paginas/metas.py", title="Metas", icon=":material/flag:"),
     st.Page("paginas/historico.py", title="Histórico", icon=":material/history:"),
 ]
 if MODO_ADMIN:
