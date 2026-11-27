@@ -2,7 +2,7 @@ import glob
 import os
 import shutil
 import sqlite3
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime
+from sqlalchemy import create_engine, Boolean, Column, ForeignKey, Integer, String, Float, DateTime, UniqueConstraint
 from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import date, datetime
 
@@ -50,6 +50,33 @@ class RespostaImportada(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     chave = Column(String, unique=True, nullable=False)  # identifica a resposta (hora + descrição + valor)
     importado_em = Column(DateTime, default=datetime.now)
+
+# Contas fixas: o que se repete todo mês (aluguel, internet, Netflix, salário...)
+class ContaFixa(Base):
+    __tablename__ = 'contas_fixas'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    descricao = Column(String, nullable=False)
+    categoria = Column(String, nullable=False)
+    valor = Column(Float, nullable=False)          # valor esperado (pode variar um pouco, como a conta de luz)
+    tipo = Column(String, nullable=False, default='despesa')  # 'despesa' ou 'receita'
+    dia_vencimento = Column(Integer, nullable=False)  # 1 a 31 (31 em fevereiro vira o último dia do mês)
+    ativa = Column(Boolean, nullable=False, default=True)  # desligada = não aparece mais nem gera alerta
+    criado_em = Column(DateTime, default=datetime.now)
+
+
+# "A conta X do mês Y foi paga com o lançamento Z": liga a conta fixa ao lançamento de verdade.
+# Fica numa tabela separada para não precisar mudar a tabela de lançamentos, que já existe.
+class ContaPaga(Base):
+    __tablename__ = 'contas_pagas'
+    __table_args__ = (UniqueConstraint('conta_id', 'mes', name='uma_vez_por_mes'),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    conta_id = Column(Integer, ForeignKey('contas_fixas.id', ondelete='CASCADE'), nullable=False)
+    mes = Column(String, nullable=False)           # 'AAAA-MM'
+    transacao_id = Column(Integer, ForeignKey('financeiro.id', ondelete='SET NULL'))
+    pago_em = Column(DateTime, default=datetime.now)
+
 
 # 2. Conexão com o SQLite
 # O arquivo fica na mesma pasta deste script, não importa de onde o app seja executado.

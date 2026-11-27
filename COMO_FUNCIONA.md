@@ -32,12 +32,14 @@ Aprimoramento/
 ├── paginas/              ← uma página do site por arquivo
 │   ├── painel.py             cartões, orçamento, gráficos, ranking
 │   ├── lancamentos.py        novo lançamento + tabela (editar/excluir)
+│   ├── contas_fixas.py       contas do mês, "Paguei", sugestões automáticas
 │   ├── historico.py          resumo por dia / mês / ano
 │   ├── importar.py           ler extrato do banco e revisar antes de salvar
 │   └── configuracoes.py      limites do orçamento, regras aprendidas, celular, formulário
 ├── comum.py              ← peças usadas por várias páginas: cores, R$, filtros, títulos
 ├── db.py                 ← o banco: tabelas, conexão e backup
 ├── extrato.py            ← o "cérebro": ler extratos, categorizar, aprender, achar duplicados, salvar
+├── contas.py             ← regras das contas fixas: vencimento, situação, achar pagamento, detectar
 ├── sincronizar.py        ← trazer os lançamentos do Formulário Google
 ├── acesso.py             ← quem pode entrar: computador, celular (senha), Wi-Fi de casa
 ├── definir_senha.py      ← script para criar/trocar a senha do celular
@@ -128,6 +130,13 @@ class Transacao(Base):
 | `regras_categoria` (`RegraCategoria`) | "esta descrição é desta categoria/tipo", aprendido com você |
 | `orcamentos` (`Orcamento`) | Limite mensal por categoria |
 | `respostas_importadas` (`RespostaImportada`) | Quais respostas do formulário já viraram lançamento |
+| `contas_fixas` (`ContaFixa`) | O que se repete todo mês: descrição, valor esperado, dia do vencimento |
+| `contas_pagas` (`ContaPaga`) | "a conta X do mês AAAA-MM foi paga pelo lançamento Z" (liga as duas tabelas) |
+
+**Relacionamento entre tabelas:** `contas_pagas` tem duas *chaves estrangeiras* (`ForeignKey`): `conta_id`
+aponta para `contas_fixas.id` e `transacao_id` aponta para `financeiro.id`. É assim que um banco relacional
+liga uma coisa a outra sem repetir dados. A `UniqueConstraint('conta_id', 'mes')` garante que cada conta
+só pode ser marcada como paga uma vez por mês (o banco recusa uma segunda).
 
 Como usar no código:
 
@@ -224,6 +233,29 @@ procura a chave exata ou a regra mais longa contida na descrição ("loja do ze"
 3. Cada gráfico é um `pivot_table`/`groupby` (somar por mês, por categoria…) desenhado com Plotly.
 4. `brl()` formata `1500.5` → `R$ 1.500,50`, ou `R$ ••••` com "Ocultar valores" ligado.
 5. `cores()` escolhe a paleta (validada para daltonismo) conforme o tema claro/escuro de quem vê.
+
+### 5.8 Contas fixas (`paginas/contas_fixas.py` + `contas.py`)
+As **regras** ficam em `contas.py` (sem tela e sem banco, por isso dá para testar); a página só busca
+os dados, chama as regras e desenha. Essa separação é a mesma que a API e a IA vão reaproveitar depois.
+
+```
+contas_fixas + contas_pagas + lançamentos
+   │  contas_do_mes()
+   ├─► vencimento_no_mes()   → dia 31 em fevereiro vira o último dia do mês
+   ├─► marcada como paga?    → usa o lançamento ligado (se ainda existir)
+   ├─► senão achar_pagamento()→ lançamento do mês com descrição parecida e valor entre 50% e 150%
+   └─► situacao()            → paga / atrasada / vence hoje / vence em breve (até 5 dias) / futura
+```
+
+- **Paguei:** cria um lançamento de verdade e grava em `contas_pagas` a ligação com ele
+  (`session.flush()` gera o ID do lançamento antes do `commit`).
+- **Pagamento reconhecido sozinho:** `mesma_descricao()` usa a `chave_descricao` do extrato:
+  "Netflix" combina com "NETFLIX.COM 4821", mas "Luz" não combina com "Luzia Modas"
+  (precisa ser palavra inteira e ter pelo menos 4 letras).
+- **Sugestões (`detectar_recorrentes`):** agrupa o histórico pela chave da descrição e sugere o que
+  aparece em pelo menos 3 dos últimos 6 meses, no máximo ~1 vez por mês (Uber e mercado ficam de fora)
+  e com valor variando até 35%.
+- **Painel:** os Destaques avisam contas atrasadas ou vencendo nos próximos 5 dias.
 
 ---
 

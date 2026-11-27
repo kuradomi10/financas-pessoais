@@ -10,7 +10,8 @@ from comum import (
     COR_STATUS, MESES_EXTENSO, OCULTO, PERIODOS_DE_UM_MES, brl, calendario_html, carregar_lancamentos, cartao,
     cores, escuro, filtrar, legenda_periodo, modo_admin, nome_periodo, ocultar, rotulo_mes, titulo,
 )
-from db import Orcamento, Session
+from contas import contas_do_mes
+from db import ContaFixa, ContaPaga, Orcamento, Session
 from extrato import CATEGORIAS_DESPESA
 
 OCULTAR = ocultar()
@@ -20,6 +21,11 @@ COR_TIPO, COR_CATEGORIA = _cores["tipo"], _cores["categoria"]
 session = Session()
 df = carregar_lancamentos(session)
 limites = {o.categoria: o.limite for o in session.query(Orcamento).all() if o.limite and o.limite > 0}
+# Contas fixas e as marcadas como pagas neste mês (para os avisos de vencimento nos Destaques)
+contas_fixas = [dict(id=c.id, descricao=c.descricao, categoria=c.categoria, valor=c.valor, tipo=c.tipo,
+                     dia_vencimento=c.dia_vencimento, ativa=bool(c.ativa)) for c in session.query(ContaFixa).all()]
+contas_marcadas = {p.conta_id: p.transacao_id
+                   for p in session.query(ContaPaga).filter(ContaPaga.mes == f"{date.today():%Y-%m}").all()}
 session.close()
 
 if df.empty:
@@ -161,6 +167,27 @@ def destaques(mes: pd.Period) -> list[tuple[str, str, str]]:
     do_mes = gastos[gastos["Data"].dt.to_period("M") == mes]
     mes_ant = gastos[gastos["Data"].dt.to_period("M") == mes - 1]
     frases = []
+    hoje = date.today()
+
+    # 0. Contas fixas atrasadas ou vencendo (só no mês atual; veja a página Contas fixas)
+    if mes == pd.Period(hoje, freq="M"):
+        situacoes = [c for c in contas_do_mes(contas_fixas, df, contas_marcadas, hoje.year, hoje.month, hoje)
+                     if c["tipo"] == "despesa"]
+        atrasadas = [c for c in situacoes if c["situacao"] == "atrasada"]
+        vencendo = [c for c in situacoes if c["situacao"] in ("hoje", "em_breve")]
+        if len(atrasadas) == 1:
+            c = atrasadas[0]
+            frases.append(("event_busy", VERMELHO_RUIM, f"{c['descricao']} está atrasada há {c['dias']} dia(s)"))
+        elif atrasadas:
+            frases.append(("event_busy", VERMELHO_RUIM, f"{len(atrasadas)} contas fixas atrasadas"))
+        if len(vencendo) == 1:
+            c = vencendo[0]
+            quando = "hoje" if c["situacao"] == "hoje" else f"em {c['dias']} dia(s)"
+            frases.append(("event_upcoming", "#BA7517", f"{c['descricao']} vence {quando} ({brl(c['valor'])})"))
+        elif vencendo:
+            total = sum(c["valor"] for c in vencendo)
+            frases.append(("event_upcoming", "#BA7517",
+                           f"{len(vencendo)} contas vencem nos próximos dias ({brl(total)})"))
 
     # 1. Categorias que estouraram o limite
     por_cat = do_mes.groupby("Categoria")["Valor"].sum()
@@ -182,7 +209,6 @@ def destaques(mes: pd.Period) -> list[tuple[str, str, str]]:
                            f"{cat_alta}: {variacoes[cat_alta]:.0f}% maior que em {MESES_EXTENSO[(mes - 1).month - 1]}"))
 
     # 3. Previsão: no mês atual, quanto as despesas somam no fim do mês se o ritmo continuar
-    hoje = date.today()
     if mes == pd.Period(hoje, freq="M") and hoje.day >= 5 and not do_mes.empty:
         previsto = do_mes["Valor"].sum() / hoje.day * mes.days_in_month
         frases.append(("query_stats", COR_TIPO["receita"], f"No ritmo atual, o mês fecha com ~{brl(previsto)} em despesas"))
