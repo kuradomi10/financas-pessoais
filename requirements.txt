@@ -5,5 +5,10 @@ pandas==3.0.6
 plotly==7.1.0
 SQLAlchemy==2.1.5
 
+# API REST (api.py): FastAPI cria as rotas, Uvicorn é o servidor
+fastapi==0.165.0
+uvicorn==0.54.0
+
 # Para rodar os testes (.\.venv\Scripts\python.exe -m pytest)
 pytest==9.2.0
+httpx==0.28.1  # usado pelo TestClient do FastAPI nos testes da API

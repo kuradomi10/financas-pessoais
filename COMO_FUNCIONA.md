@@ -42,6 +42,10 @@ Aprimoramento/
 ├── extrato.py            ← o "cérebro": ler extratos, categorizar, aprender, achar duplicados, salvar
 ├── contas.py             ← regras das contas fixas: vencimento, situação, achar pagamento, detectar
 ├── metas.py              ← regras das metas: progresso, ritmo, previsão, se cabe no orçamento
+├── dados.py              ← lê os lançamentos do banco para uma tabela do pandas (usado pelo painel e pela API)
+├── api.py                ← API REST (FastAPI): as mesmas regras e o mesmo banco, para outros programas → API.md
+├── postman/              ← coleção pronta para importar no Postman
+├── Abrir API.bat         ← liga a API (http://127.0.0.1:8000/docs)
 ├── sincronizar.py        ← trazer os lançamentos do Formulário Google
 ├── acesso.py             ← quem pode entrar: computador, celular (senha), Wi-Fi de casa
 ├── definir_senha.py      ← script para criar/trocar a senha do celular

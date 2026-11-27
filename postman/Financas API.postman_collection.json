@@ -1,0 +1,314 @@
+{
+  "info": {
+    "name": "Finanças API",
+    "description": "Coleção da API REST do painel de finanças. Preencha a variável api_key com o conteúdo do arquivo .api_chave (ele nunca vai para o Git).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-API-Key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{api_key}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "api_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Saúde (sem chave)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/saude",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "saude"
+          ]
+        },
+        "description": "Primeiro teste: a API está no ar?",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "Lançamentos",
+      "item": [
+        {
+          "name": "Listar lançamentos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/lancamentos?limite=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "lancamentos"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Listar só despesas de novembro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/lancamentos?tipo=despesa&inicio=2026-11-01&fim=2026-11-30",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "lancamentos"
+              ],
+              "query": [
+                {
+                  "key": "tipo",
+                  "value": "despesa"
+                },
+                {
+                  "key": "inicio",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "fim",
+                  "value": "2026-11-30"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Ver um lançamento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/lancamentos/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "lancamentos",
+                "1"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Criar lançamento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/lancamentos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "lancamentos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Mercado\",\n  \"categoria\": \"Alimentação\",\n  \"valor\": 85.9,\n  \"tipo\": \"despesa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Criar lançamento inválido (dá 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/lancamentos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "lancamentos"
+              ]
+            },
+            "description": "Valor negativo e categoria de receita numa despesa: a API recusa e explica o motivo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Teste\",\n  \"categoria\": \"Salário\",\n  \"valor\": -10,\n  \"tipo\": \"despesa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Excluir lançamento",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/lancamentos/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "lancamentos",
+                "1"
+              ]
+            },
+            "description": "Cuidado: apaga de verdade. Troque o 1 pelo ID que quer apagar."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Relatórios",
+      "item": [
+        {
+          "name": "Resumo do mês",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/resumo?mes=2026-11",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "resumo"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Orçamento do mês",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/orcamento?mes=2026-11",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "orcamento"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contas fixas do mês",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/contas-fixas?mes=2026-11",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "contas-fixas"
+          ],
+          "query": [
+            {
+              "key": "mes",
+              "value": "2026-11"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Metas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/metas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "metas"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Alertas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/alertas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "alertas"
+          ]
+        },
+        "description": "O que pede atenção agora. É a rota que o n8n vai usar."
+      }
+    }
+  ]
+}

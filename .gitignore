@@ -16,3 +16,6 @@ __pycache__/
 
 # Link da planilha do formulário do celular (configuração local deste computador)
 .streamlit/formulario.json
+
+# Chave da API REST (criada na primeira vez que a API roda)
+.api_chave

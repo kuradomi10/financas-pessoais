@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from db import Transacao
+from dados import carregar_lancamentos  # noqa: F401  (as páginas importam daqui; a função mora em dados.py)
 from extrato import CATEGORIAS, CATEGORIAS_DESPESA
 
 # --- CORES DOS GRÁFICOS (validadas para daltonismo, uma versão para cada tema) ---
@@ -151,21 +151,6 @@ def rotulo_mes(p) -> str:
 def sem_acento(texto: str) -> str:
     texto = unicodedata.normalize("NFKD", str(texto).lower())
     return "".join(c for c in texto if not unicodedata.combining(c))
-
-
-def carregar_lancamentos(session) -> pd.DataFrame:
-    dados = [
-        {
-            "ID": t.id,
-            "Data": pd.to_datetime(t.data),
-            "Descrição": t.descricao,
-            "Categoria": t.categoria,
-            "Valor": t.valor,
-            "Tipo": t.tipo,
-        }
-        for t in session.query(Transacao).all()
-    ]
-    return pd.DataFrame(dados, columns=["ID", "Data", "Descrição", "Categoria", "Valor", "Tipo"])
 
 
 def _inicio_mes(d: date, meses_atras: int = 0) -> date:
