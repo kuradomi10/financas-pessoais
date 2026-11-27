@@ -6,15 +6,17 @@ import html
 from datetime import date, datetime
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-from comum import MESES_PT, brl, carregar_lancamentos, cartao, escuro, modo_admin, ocultar, titulo
+from comum import MESES_PT, OCULTO, brl, carregar_lancamentos, cartao, escuro, modo_admin, ocultar, titulo
 from db import DepositoMeta, Meta, Session
-from metas import cabe_no_orcamento, progresso, sobra_mensal_media
+from metas import cabe_no_orcamento, evolucao, progresso, sobra_mensal_media
 
 titulo("Metas", "Junte dinheiro para o que importa e veja se está no ritmo certo.")
 
 ESCURO = escuro()
+OCULTAR = ocultar()
 VERDE = "#5DCAA5" if ESCURO else "#0F6E56"
 VERMELHO = "#F09595" if ESCURO else "#A32D2D"
 AMBAR = "#FAC775" if ESCURO else "#854F0B"
@@ -223,10 +225,50 @@ def caixa_meta(m: dict, p: dict) -> str:
     )
 
 
+def grafico_evolucao(m: dict, deps: list[tuple[date, float]]) -> go.Figure:
+    """Linha do total guardado ao longo do tempo, com a linha tracejada do valor da meta."""
+    pontos = evolucao(deps)
+    if pontos and pontos[-1][0] < hoje:
+        pontos.append((hoje, pontos[-1][1]))  # a linha vai até hoje
+    datas, totais = [d for d, _ in pontos], [v for _, v in pontos]
+    fig = go.Figure(go.Scatter(
+        x=datas, y=totais, mode="lines+markers", line=dict(shape="hv", color=VERDE, width=2.5),
+        fill="tozeroy", fillcolor="rgba(29,158,117,.12)", marker=dict(size=6),
+        hovertemplate="%{x|%d/%m/%Y}: " + (OCULTO if OCULTAR else "R$ %{y:,.2f}") + "<extra></extra>",
+    ))
+    fig.add_hline(y=m["valor_alvo"], line_dash="dash", line_color=TEXTO_2,
+                  annotation_text="meta", annotation_position="top left")
+    if m["prazo"]:
+        fig.add_vline(x=datetime.combine(m["prazo"], datetime.min.time()).timestamp() * 1000,
+                      line_dash="dot", line_color=TEXTO_2, annotation_text="prazo", annotation_position="top")
+    fig.update_layout(height=200, margin=dict(t=20, b=10, l=0, r=10), showlegend=False, separators=",.")
+    fig.update_yaxes(range=[0, max(m["valor_alvo"], max(totais, default=0)) * 1.12], showticklabels=not OCULTAR,
+                     tickprefix="R$ ", tickformat=",.0f", gridcolor="rgba(128,128,128,.15)")
+    fig.update_xaxes(tickformat="%m/%y", showgrid=False)  # "%b" sairia em inglês (Sep, Oct...)
+    return fig
+
+
 colunas = st.columns(2, gap="medium")
 for i, (m, p) in enumerate(zip(metas, progressos)):
     with colunas[i % 2], cartao():
         st.html(caixa_meta(m, p))
+        deps = [(d, v) for d, v, _ in depositos.get(m["id"], [])]
+        with st.expander("Histórico e evolução", icon=":material/show_chart:"):
+            if not deps:
+                st.caption("Nenhum depósito ainda.")
+            else:
+                st.plotly_chart(grafico_evolucao(m, deps), width="stretch", config={"displayModeBar": False},
+                                key=f"graf_meta_{m['id']}")
+                # Últimos depósitos, do mais recente para o mais antigo
+                st.html("".join(
+                    '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:.88em;'
+                    'border-bottom:1px solid rgba(128,128,128,.14);font-family:inherit">'
+                    f'<span style="color:{TEXTO_2}">{d:%d/%m/%Y}</span>'
+                    f'<span style="color:{VERDE if v >= 0 else VERMELHO};font-weight:600">'
+                    f'{"+ " if v >= 0 else "− "}{brl(abs(v))}</span></div>'
+                    for d, v in sorted(deps, reverse=True)[:8]))
+                if len(deps) > 8:
+                    st.caption(f"Mostrando os 8 mais recentes de {len(deps)}. Todos aparecem em **Editar**.")
         with st.popover("Guardar dinheiro", icon=":material/savings:", width="stretch"):
             tirar = st.toggle("Tirar dinheiro da meta", key=f"tirar_{m['id']}")
             valor = st.number_input("Valor (R$)", min_value=0.01, value=100.0, step=10.0, format="%.2f",

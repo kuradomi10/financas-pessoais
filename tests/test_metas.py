@@ -4,7 +4,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from metas import cabe_no_orcamento, progresso, sobra_mensal_media
+from metas import cabe_no_orcamento, evolucao, progresso, sobra_mensal_media
 
 HOJE = date(2026, 11, 27)
 
@@ -48,6 +48,12 @@ def test_meta_nova_nao_exagera_o_ritmo():
     # Criada há 2 dias com R$ 600: a janela mínima de 30 dias evita "R$ 9.000 por mês"
     p = progresso(meta(criada_em=date(2026, 11, 25)), [(date(2026, 11, 26), 600)], HOJE)
     assert p["ritmo"] == pytest.approx(600 / 30 * 30.4375)
+
+
+def test_evolucao_acumula_em_ordem_de_data():
+    depositos = [(date(2026, 10, 1), 300), (date(2026, 9, 1), 500), (date(2026, 10, 1), -100)]
+    assert evolucao(depositos) == [(date(2026, 9, 1), 500), (date(2026, 10, 1), 700)]
+    assert evolucao([]) == []
 
 
 def test_sobra_media_e_cabe():

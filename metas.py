@@ -58,6 +58,16 @@ def progresso(meta: dict, depositos: list[tuple[date, float]], hoje: date) -> di
     }
 
 
+def evolucao(depositos: list[tuple[date, float]]) -> list[tuple[date, float]]:
+    """Total guardado ao fim de cada dia com depósito: [(data, total acumulado), ...] em ordem de data."""
+    pontos: dict[date, float] = {}
+    total = 0.0
+    for dia, valor in sorted(depositos):
+        total += valor
+        pontos[dia] = total  # dois depósitos no mesmo dia: fica o total do fim do dia
+    return list(pontos.items())
+
+
 def sobra_mensal_media(lancamentos: pd.DataFrame, hoje: date, meses: int = 3) -> float | None:
     """Quanto sobra por mês, em média (receitas − despesas), nos últimos meses completos."""
     if lancamentos.empty:
