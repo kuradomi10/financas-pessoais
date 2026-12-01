@@ -98,9 +98,11 @@ st.session_state.setdefault("ocultar_valores", not MODO_ADMIN)
 
 # Lançamentos feitos no formulário do celular enquanto o computador estava desligado.
 # Busca no máximo a cada 5 minutos (para todas as telas abertas juntas).
+# Com DB_PATH (banco de teste ou de demonstração) fica desligada: as respostas de verdade do
+# formulário nunca devem cair num banco de mentira (nem aparecer em prints).
 @st.cache_data(ttl=300, show_spinner=False)
 def _sincronizar_formulario() -> dict | None:
-    if not sincronizar.link_csv():
+    if os.getenv("DB_PATH") or not sincronizar.link_csv():
         return None
     resultado = sincronizar.sincronizar()
     resultado["quando"] = time.time()

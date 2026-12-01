@@ -19,3 +19,6 @@ __pycache__/
 
 # Chave da API REST (criada na primeira vez que a API roda)
 .api_chave
+
+# Banco de demonstração (gerado por demo/gerar_dados_demo.py)
+demo/demo.db
